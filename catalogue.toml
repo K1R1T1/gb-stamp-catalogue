@@ -9,6 +9,9 @@ decade_tagline = "GREAT BRITAIN  |  PENNY STAMPS"
 default_group_title = "Queen Victoria, 1819-1901"   # used when groups.csv has no title
 reigned_label = "REIGNED"
 issued_label  = "STAMPS ISSUED"
+pack_issued_label = "ISSUED"
+stampworld_label = "STAMPWORLD"
+pack_contents_label = "ON THE STAMPS"
 footnote = "Not in the set total: a variety or extra that StampWorld lists but does not count towards the complete set."
 
 [paths]
@@ -34,3 +37,5 @@ card_height_mm = 76
 mount_box_mm = [30, 36]       # dotted box for the stamp, width x height
 photo_frame_mm = [76, 112]    # portrait frames on the monarch page
 four_column_counts = [4, 7, 8] # groups with these stamp counts use 4 columns, others 3
+pack_box_mm = [182, 130]       # empty space kept clear for a presentation pack: the bottom half of the page
+loose_space_min_mm = 70        # loose stamps / miniature sheets: keep at least this much clear below the text

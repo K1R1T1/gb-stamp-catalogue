@@ -69,16 +69,71 @@ class Plate:
 
 
 @dataclass
+class Article:
+    """A text page (flowing onto more pages if needed) shown just before the monarch page `before` (or at the end)."""
+    before: str
+    title: str
+    subtitle: str
+    paragraphs: list
+    credit: str
+
+
+@dataclass
+class Issue:
+    """One stamp issue under a topic, with space to mount it.
+    format: "pack" (presentation pack, half-page box), "stamps" (loose stamps) or "sheet" (miniature sheet)."""
+    title: str
+    format: str
+    issued: str
+    stampworld: str       # catalogue number(s), printed
+    url: str              # source page, not printed
+    description: list     # paragraphs
+    list_label: str       # heading over `items`, e.g. ON THE STAMPS
+    items: list           # one line each, "Name: sentence"
+    list_style: str = "lines"   # "lines" (bold name, then text) or "table" (aligned columns)
+    list_columns: str = ""      # table headers, "Left|Right"
+    facts_label: str = ""       # heading over `facts`
+    facts: list = field(default_factory=list)   # "Label: value" lines, shown as an aligned table
+
+
+@dataclass
+class Topic:
+    """A subject such as Sherlock Holmes: a title and intro paragraphs, then its issues."""
+    id: str
+    title: str
+    intro: list
+    issues: list = field(default_factory=list)
+
+
+@dataclass
+class Section:
+    """A themed section after the monarchs: an optional title page, then its topics in file order."""
+    id: str
+    title: str
+    subtitle: str
+    title_page: bool
+    intro: list
+    topics: list = field(default_factory=list)
+
+
+@dataclass
 class Catalogue:
     config: dict
     root: Path
     monarchs: list
     plates: list = field(default_factory=list)
+    articles: list = field(default_factory=list)
+    sections: list = field(default_factory=list)
 
 
 def _rows(path):
     with open(path, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
+
+
+def _paras(text):
+    """Split a cell on newlines, dropping blank lines."""
+    return [p.strip() for p in text.split("\n") if p.strip()]
 
 
 def load_config(root, config_file="catalogue.toml"):
@@ -99,6 +154,13 @@ def load_catalogue(root=".", config_file="catalogue.toml") -> Catalogue:
             about_heading=r["about_heading"],
             about_paragraphs=[p for p in r["about_text"].split("\n") if p.strip()],
             credit=r["credit"])
+    sections = {}
+    if (data / "sections.csv").exists():    # optional
+        for r in _rows(data / "sections.csv"):
+            sections[r["section_id"]] = Section(
+                r["section_id"], r["title"], r.get("subtitle", ""),
+                r.get("title_page", "").strip().lower() in ("yes", "y", "true", "1"),
+                _paras(r.get("intro", "")))
     groups = {}
     for r in _rows(data / "groups.csv"):
         g = Group(id=r["group_id"], decade=r["decade"], year=r["year"],
@@ -115,4 +177,20 @@ def load_catalogue(root=".", config_file="catalogue.toml") -> Catalogue:
     if (data / "plates.csv").exists():      # optional
         plates = [Plate(r["before"], r["image"], r["title"], r["caption"], r.get("credit", ""))
                   for r in _rows(data / "plates.csv")]
-    return Catalogue(cfg, root, list(monarchs.values()), plates)
+    articles = []
+    if (data / "articles.csv").exists():    # optional
+        articles = [Article(r["before"], r["title"], r.get("subtitle", ""), _paras(r["body"]), r.get("credit", ""))
+                    for r in _rows(data / "articles.csv")]
+    topics = {}
+    if (data / "topics.csv").exists():      # optional
+        for r in _rows(data / "topics.csv"):
+            t = topics[r["topic_id"]] = Topic(r["topic_id"], r["title"], _paras(r.get("intro", "")))
+            sections[r["section_id"]].topics.append(t)
+    if (data / "sets.csv").exists():        # optional
+        for r in _rows(data / "sets.csv"):
+            topics[r["topic_id"]].issues.append(Issue(
+                r["title"], (r.get("format") or "pack").strip().lower(), r.get("issued", ""), r.get("stampworld", ""),
+                r.get("url", ""), _paras(r.get("description", "")), r.get("list_label", ""), _paras(r.get("list", "")),
+                (r.get("list_style") or "lines").strip().lower(), r.get("list_columns", ""),
+                r.get("facts_label", ""), _paras(r.get("facts", ""))))
+    return Catalogue(cfg, root, list(monarchs.values()), plates, articles, list(sections.values()))

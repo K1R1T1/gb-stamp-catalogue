@@ -11,11 +11,17 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.pdfmetrics import registerFontFamily
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
-from reportlab.platypus import Paragraph
+from reportlab.platypus import Paragraph, Table, TableStyle
 
 LINE = (.82, .79, .76)     # light card border / rules
 DASH = (.5, .45, .4)       # dotted mount box / empty image frame
 FAINT = (.8, .75, .7)
+
+
+def _item(t):
+    """List line "Name: text" -> bold name, then the text."""
+    name, sep, rest = t.partition(": ")
+    return f"<b>{name}</b>  {rest}" if sep else t
 
 
 def register_fonts(cfg, root):
@@ -44,6 +50,7 @@ class Renderer:
         self.page = 0
         self.footnoted = set()
         self.decade = ""
+        self.pack_box = tuple(v * mm for v in L.get("pack_box_mm", [182, 130]))
 
     # ---- primitives -------------------------------------------------------
     def sp(self, x, y, t, f, s, spacing=1.2, al="l"):
@@ -66,16 +73,23 @@ class Renderer:
         if self.cover:
             self.cover_page()
         for m in self.cat.monarchs:
-            for pl in self.cat.plates:
-                if pl.before == m.id:
-                    self.plate_page(pl)
+            self.inserts(m.id)
             self.monarch_page(m)
             for decade, groups in m.decades:
                 self.decade_pages(decade, groups)
-        for pl in self.cat.plates:
-            if pl.before == "end":
-                self.plate_page(pl)
+        self.inserts("end")
+        for s in self.cat.sections:
+            self.section_pages(s)
         self.c.save()
+
+    def inserts(self, before):
+        """Articles, then plates, that belong just before monarch `before` (or at the "end")."""
+        for a in self.cat.articles:
+            if a.before == before:
+                self.article_pages(a)
+        for pl in self.cat.plates:
+            if pl.before == before:
+                self.plate_page(pl)
 
     def cover_page(self):
         c, W, H, k = self.c, self.W, self.H, self.cfg["catalogue"]
@@ -133,6 +147,234 @@ class Renderer:
         p.drawOn(c, M+30*mm, yy-ph)
         if pl.credit:
             c.setFillColorRGB(*self.GR); c.setFont("CI", 8); c.drawCentredString(W/2, yy-ph-6*mm, pl.credit)
+        c.showPage()
+
+    def article_pages(self, a):
+        """Title, italic subtitle, then justified paragraphs flowing onto continuation pages."""
+        c, W, H, M = self.c, self.W, self.H, self.M
+        x, tw, bottom = M + 22*mm, W - 2*M - 44*mm, M + 8*mm
+        st = ParagraphStyle("a", fontName="CR", fontSize=11.5, leading=16.5, alignment=TA_JUSTIFY,
+                            textColor=self.INK)
+
+        def start(cont):
+            self.frame()
+            c.setFillColorRGB(*self.RED)
+            if cont:
+                self.sp(W/2, H-M-8*mm, a.title.upper()+" (CONTINUED)", "CB", 16, 3, "c")
+                return H-M-16*mm
+            self.sp(W/2, H-M-14*mm, a.title.upper(), "CB", 28, 5, "c")
+            c.setStrokeColorRGB(*self.RED); c.setLineWidth(.6)
+            c.line(M+40*mm, H-M-20*mm, W-M-40*mm, H-M-20*mm)
+            if a.subtitle:
+                c.setFillColorRGB(*self.GR); c.setFont("CI", 13)
+                c.drawCentredString(W/2, H-M-28*mm, a.subtitle)
+                return H-M-38*mm
+            return H-M-30*mm
+
+        y = start(False)
+        queue = [Paragraph(t, st) for t in a.paragraphs]
+        while queue:
+            p = queue.pop(0)
+            _, ph = p.wrap(tw, H)
+            if y - ph < bottom:                     # split across the page break if possible
+                parts = p.split(tw, y - bottom)
+                if len(parts) == 2:
+                    p, rest = parts; queue.insert(0, rest); _, ph = p.wrap(tw, H)
+                else:
+                    c.showPage(); y = start(True); queue.insert(0, p); continue
+                p.drawOn(c, x, y - ph)
+                c.showPage(); y = start(True)
+                continue
+            p.drawOn(c, x, y - ph); y -= ph + 3.5*mm
+        if a.credit:
+            c.setFillColorRGB(*self.GR); c.setFont("CI", 8); c.drawString(x, max(y - 2*mm, bottom), a.credit)
+        c.showPage()
+
+    # ---- themed sections (pop culture, cricket, ...) ---------------------------
+    def section_pages(self, s):
+        if s.title_page:
+            self.section_title_page(s)
+        for t in s.topics:
+            for i, iss in enumerate(t.issues):
+                if i == 0 and not self.issue_fits(t, iss, with_intro=True):
+                    self.topic_page(t)          # intro too long to share a page: give it its own
+                    self.issue_page(t, iss, with_intro=False)
+                else:
+                    self.issue_page(t, iss, with_intro=(i == 0))
+
+    def section_title_page(self, s):
+        """Divider: title (a newline in the title starts a new line), rule, subtitle, then the intro.
+        A short intro sits under a title two-thirds up the page; a long one moves the whole block up
+        (centred on the page) and, if it must, shrinks the text a little."""
+        c, W, H, M = self.c, self.W, self.H, self.M
+        self.frame()
+        lines = [ln for part in s.title.upper().split("\n") if part.strip()
+                 for ln in simpleSplit(part.strip(), "CB", 30, W - 2*M - 70*mm)]
+        head_h = len(lines)*14*mm + (12*mm if s.subtitle else 0) + 8*mm     # title lines, subtitle, gap
+        tw = W - 2*M - 40*mm
+
+        def intro(fs):
+            st = ParagraphStyle("si", fontName="CR", fontSize=fs, leading=fs*1.48, alignment=TA_JUSTIFY, textColor=self.INK)
+            ps = [Paragraph(t, st) for t in s.intro]
+            return ps, sum(p.wrap(tw, H)[1] + 3.5*mm for p in ps)
+
+        fs = 11.5
+        ps, ih = intro(fs)
+        room = H - 2*M - 20*mm
+        while head_h + ih > room and fs > 9:
+            fs -= .25; ps, ih = intro(fs)
+        y = H*.66 + (len(lines)-1)*7*mm                       # classic position
+        if y - head_h - ih < M + 10*mm:                       # too long: centre the whole block instead
+            y = H/2 + (head_h + ih)/2 - 10*mm
+        c.setFillColorRGB(*self.RED)
+        for ln in lines:
+            self.sp(W/2, y, ln, "CB", 30, 5, "c"); y -= 14*mm
+        c.setStrokeColorRGB(*self.RED); c.setLineWidth(.8)
+        c.line(W/2-45*mm, y+4*mm, W/2+45*mm, y+4*mm)
+        if s.subtitle:
+            c.setFillColorRGB(*self.INK); self.sp(W/2, y-6*mm, s.subtitle, "CI", 14, 1.2, "c"); y -= 12*mm
+        y -= 8*mm
+        for p in ps:
+            _, ph = p.wrap(tw, H); p.drawOn(c, (W - tw)/2, y-ph); y -= ph + 3.5*mm
+        c.showPage()
+
+    # Issue pages are built from blocks of (height, draw(y)) so they can be measured before drawing.
+    ISSUE_MIN_FS = 9            # body text never shrinks below this
+    INTRO_SHARE_MIN_FS = 10     # below this, the topic intro moves to a page of its own
+
+    def _topic_title(self, t):
+        """Large topic title with a rule; returns the y below it."""
+        c, W, H, M = self.c, self.W, self.H, self.M
+        fs = 28
+        while pdfmetrics.stringWidth(t.title.upper(), "CB", fs) + 5*len(t.title) > W - 2*M - 10*mm and fs > 14:
+            fs -= .5
+        c.setFillColorRGB(*self.RED); self.sp(W/2, H-M-14*mm, t.title.upper(), "CB", fs, 5, "c")
+        c.setStrokeColorRGB(*self.RED); c.setLineWidth(.6)
+        c.line(M+40*mm, H-M-20*mm, W-M-40*mm, H-M-20*mm)
+        return H - M - 25*mm
+
+    def _floor(self, iss):
+        """Lowest y the text may reach: the bottom half is kept clear for a pack."""
+        if iss.format == "pack":
+            return self.M + self.pack_box[1] + 5*mm
+        return self.M + self.cfg["layout"].get("loose_space_min_mm", 70)*mm + 5*mm
+
+    def _issue_blocks(self, t, iss, with_intro, fs):
+        c, W, H, M = self.c, self.W, self.H, self.M
+        k = self.cfg["catalogue"]
+        tw, x = W - 2*M - 20*mm, M + 10*mm
+        st = ParagraphStyle("b", fontName="CR", fontSize=fs, leading=fs*1.4, alignment=TA_JUSTIFY, textColor=self.INK)
+        ls = ParagraphStyle("l", fontName="CR", fontSize=fs-1, leading=(fs-1)*1.3, textColor=self.INK)
+        lb = ParagraphStyle("lb", parent=ls, fontName="CB")
+        blocks = []
+
+        def para(text, style=st, gap=3*mm):
+            q = Paragraph(text, style); h = q.wrap(tw, H)[1]
+            blocks.append((h + gap, lambda y, q=q, h=h: q.drawOn(c, x, y - h)))
+
+        def label(text):
+            def draw(y):
+                c.setFillColorRGB(*self.GR); self.sp(x, y - 2.5*mm, text.upper(), "CSB", 7, 1.5)
+            blocks.append((5.5*mm, draw))
+
+        def table(rows, header=None, first_w=None):
+            """Aligned two-column table; the first column is bold. header = (left, right) in small caps."""
+            data = [[Paragraph(a, lb), Paragraph(b, ls)] for a, b in rows]
+            if first_w is None:     # as wide as the longest first cell, within reason
+                first_w = min(max(pdfmetrics.stringWidth(a, "CB", fs-1) for a, _ in rows) + 8*mm, tw*.7)
+            style = [("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                     ("RIGHTPADDING", (0, 0), (-1, -1), 2*mm), ("TOPPADDING", (0, 0), (-1, -1), .6*mm),
+                     ("BOTTOMPADDING", (0, 0), (-1, -1), .6*mm)]
+            if header:
+                hs = ParagraphStyle("h", fontName="CSB", fontSize=6.8, leading=9, textColor=self.GR)
+                data.insert(0, [Paragraph(header[0].upper(), hs), Paragraph(header[1].upper(), hs)])
+                style += [("LINEBELOW", (0, 0), (-1, 0), .4, LINE), ("BOTTOMPADDING", (0, 0), (-1, 0), 1.2*mm)]
+            tb = Table(data, colWidths=[first_w, tw - first_w], hAlign="LEFT"); tb.setStyle(TableStyle(style))
+            h = tb.wrap(tw, H)[1]
+            blocks.append((h + 3*mm, lambda y, tb=tb, h=h: tb.drawOn(c, x, y - h)))
+
+        def pairs(lines):
+            out = []
+            for ln in lines:
+                a, sep, b = ln.partition(": ")
+                out.append((a, b) if sep else (ln, ""))
+            return out
+
+        if with_intro:
+            for q in t.intro:
+                para(q)
+            blocks.append((3*mm, lambda y: None))
+
+        head_fs = 15 if with_intro else 20
+        info = "  |  ".join(v for v in (iss.issued and k.get("pack_issued_label", "ISSUED") + " " + iss.issued,
+                                         iss.stampworld and k.get("stampworld_label", "STAMPWORLD") + " " + iss.stampworld) if v)
+
+        def heading(y):
+            y -= head_fs*.45*mm
+            c.setFillColorRGB(*self.RED); self.sp(W/2, y, iss.title.upper(), "CB", head_fs, 2 if with_intro else 3, "c")
+            y -= 4*mm
+            if not with_intro:
+                c.setStrokeColorRGB(*self.RED); c.setLineWidth(.6); c.line(M+40*mm, y, W-M-40*mm, y)
+                y -= 2*mm
+            if info:
+                c.setFillColorRGB(*self.GR); self.sp(W/2, y-2.5*mm, info.upper(), "CSB", 7.5, 1.5, "c")
+        blocks.append((head_fs*.45*mm + 4*mm + (0 if with_intro else 2*mm) + (6.5*mm if info else 0) + 3*mm, heading))
+
+        for q in iss.description:
+            para(q)
+        if iss.items:
+            blocks.append((2*mm, lambda y: None))
+            label(iss.list_label or k.get("pack_contents_label", "ON THE STAMPS"))
+            if iss.list_style == "table":
+                hdr = tuple(iss.list_columns.split("|", 1)) if "|" in iss.list_columns else None
+                table(pairs(iss.items), hdr)
+            else:
+                for q in iss.items:
+                    para(_item(q), ls, .4*mm)
+        if iss.facts:
+            blocks.append((2*mm, lambda y: None))
+            if iss.facts_label:
+                label(iss.facts_label)
+            table(pairs(iss.facts), first_w=40*mm)
+        return blocks
+
+    def _top(self, with_intro):
+        return self.H - self.M - (25*mm if with_intro else 10*mm)
+
+    def _fit(self, t, iss, with_intro):
+        """Largest body size (11 down to ISSUE_MIN_FS) whose blocks fit above the floor."""
+        top, floor, fs = self._top(with_intro), self._floor(iss), 11
+        while fs > self.ISSUE_MIN_FS and top - sum(h for h, _ in self._issue_blocks(t, iss, with_intro, fs)) < floor:
+            fs -= .25
+        return fs
+
+    def issue_fits(self, t, iss, with_intro):
+        return self._fit(t, iss, with_intro) >= self.INTRO_SHARE_MIN_FS
+
+    def topic_page(self, t):
+        """A page with just the topic title and its intro, when it is too long to share with an issue."""
+        c, W, H, M = self.c, self.W, self.H, self.M
+        self.frame()
+        y = self._topic_title(t)
+        st = ParagraphStyle("ti", fontName="CR", fontSize=11.5, leading=17, alignment=TA_JUSTIFY, textColor=self.INK)
+        for q in t.intro:
+            p = Paragraph(q, st); _, ph = p.wrap(W - 2*M - 20*mm, H)
+            p.drawOn(c, M + 10*mm, y - ph); y -= ph + 4*mm
+        c.showPage()
+
+    def issue_page(self, t, iss, with_intro):
+        """One page per issue: (topic title and intro), issue heading with date and StampWorld numbers,
+        description, list (lines or an aligned table), facts table, then empty space to paste the issue in:
+        the bottom half of the page is kept clear for a presentation pack, loose stamps or sheets use the rest."""
+        c, W, H, M = self.c, self.W, self.H, self.M
+        self.frame()
+        if with_intro:
+            self._topic_title(t)
+        else:
+            c.setFillColorRGB(*self.GR); self.sp(W/2, H-M-6*mm, t.title.upper(), "CSB", 8, 2.5, "c")
+        y = self._top(with_intro)
+        for h, draw in self._issue_blocks(t, iss, with_intro, self._fit(t, iss, with_intro)):
+            draw(y); y -= h
         c.showPage()
 
     def monarch_page(self, m):

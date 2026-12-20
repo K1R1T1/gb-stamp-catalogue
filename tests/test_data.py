@@ -35,6 +35,20 @@ class DataTests(unittest.TestCase):
             self.assertIn(pl.before, ids | {"end"})
             self.assertTrue((self.img / pl.image).exists(), pl.image)
 
+    def test_articles_reference_real_monarchs_and_have_text(self):
+        ids = {m.id for m in self.cat.monarchs}
+        for a in self.cat.articles:
+            self.assertIn(a.before, ids | {"end"})
+            self.assertTrue(a.title and a.paragraphs, a.title)
+
+    def test_sections_have_topics_with_issues(self):
+        for s in self.cat.sections:
+            self.assertTrue(s.topics, s.id)
+            for t in s.topics:
+                self.assertTrue(t.title and t.intro and t.issues, t.id)
+                for iss in t.issues:
+                    self.assertIn(iss.format, {"pack", "stamps", "sheet"}, iss.title)
+
     def test_stamp_numbers_unique(self):
         seen = {}
         for m in self.cat.monarchs:

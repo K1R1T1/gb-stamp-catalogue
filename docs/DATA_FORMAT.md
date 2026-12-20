@@ -1,6 +1,6 @@
 # Data format
 
-All content lives in three CSV files in `data/` (UTF-8, header row required). Row order is page order.
+All content lives in CSV files in `data/` (UTF-8, header row required). Row order is page order.
 
 ## monarchs.csv
 | column | meaning |
@@ -29,6 +29,43 @@ Groups are rendered in file order; a new decade page starts whenever `decade` ch
 ## plates.csv  (optional: full-page illustrations)
 `before` (monarch `id` whose page this plate precedes, or `end` for the back of the catalogue), `image` (file in `data/imgs/`, shown whole, never cropped),
 `title`, `caption` (simple `<i>`/`<b>` tags allowed), `credit` (small source line, optional). Delete the file for no plates.
+
+## articles.csv  (optional: text pages, e.g. the Penny Black introduction)
+`before` (monarch `id` whose page this article precedes, or `end`), `title`, `subtitle` (optional italic line under the title),
+`body` (paragraphs separated by a newline inside the cell; simple `<i>`/`<b>` tags allowed, e.g. a bold run-in heading),
+`credit` (small source line, optional). Long text flows onto continuation pages. Articles come before any plates with the same `before`.
+Delete the file for no articles.
+
+## sections.csv  (optional: themed sections after the monarchs, e.g. pop culture, cricket)
+`section_id` (short slug), `title` (a newline inside the cell starts a new title line, e.g. `Great Britain` / `Pop-Culture`),
+`subtitle` (optional italic line), `title_page` (`yes` for a divider page with the title and intro; `no` when the
+section's single topic page is title enough), `intro` (paragraphs separated by a newline inside the cell).
+Sections follow the monarchs and any `end` plates/articles, in file order.
+
+## topics.csv  (one row per subject, e.g. Sherlock Holmes)
+`section_id`, `topic_id` (short slug, referenced by sets.csv), `title`, `intro` (paragraphs separated by a newline;
+simple `<i>`/`<b>` tags allowed; usually why it matters to the world, then its link to Great Britain).
+The intro is printed at the top of the topic's first issue page.
+
+## sets.csv  (one row per issue; one A4 page each, in file order under its topic)
+| column | meaning |
+|---|---|
+| topic_id | the topic it belongs to |
+| title | the issue's heading, e.g. `2018 Miniature Sheet` |
+| format | `pack` (presentation pack: the bottom half of the page is kept clear for it), `stamps` (loose stamps) or `sheet` (miniature sheet); loose stamps and sheets get all the space left on the page. The space is left empty, with no box or label, so items of any size can be pasted in |
+| issued | issue date, e.g. `17 March 2020` (blank = not shown) |
+| stampworld | StampWorld catalogue number(s), e.g. `4188-4193` (blank = not shown) |
+| url | source page for your own reference; not printed |
+| description | optional paragraphs about this issue, separated by a newline |
+| list_label | heading over the list, e.g. `ON THE STAMPS` (blank uses `pack_contents_label` from the config) |
+| list | optional, one line per item as `Name: one sentence`; the name is printed in bold, one item per line |
+| list_style | `lines` (default: bold name, then the sentence) or `table` (an aligned two-column table, e.g. book title and year) |
+| list_columns | for a table, its two column headers as `Left|Right`, e.g. `Full book title|Publication year` |
+| facts_label, facts | optional second table under the list, e.g. `General book information`; one `Label: value` per line |
+
+Text shrinks a little (down to 9 pt) if it would otherwise run into the mounting space. When a topic's intro is too
+long to share a page with its first issue (it would need text smaller than 10 pt), the intro gets a page of its own
+and the first issue starts on the next page.
 
 ## Images
 Put images in `data/imgs/` and refer to them by file name. Any size/format reportlab can read (JPEG/PNG); they are centre-cropped to the frame.
