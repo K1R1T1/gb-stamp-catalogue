@@ -90,7 +90,7 @@ class Renderer:
 
     def image_slot(self, cx, top, filename, lines):
         """Cover-cropped framed image (or dotted placeholder) with a 1-3 line caption."""
-        c, W, H = self.c, self.W, self.H
+        c = self.c
         w, h = self.frame_wh
         x, yb = cx - w/2, top - h
         path = self.imgdir / filename if filename else None
@@ -206,15 +206,12 @@ class Renderer:
         TW = W - 2*M
         for row, step in ((["Date", "WM", "Sheet size", "Perforation"], TW/4), (["Design", "Engraving"], TW/2)):
             labels = [k for k in row if k in d]
-            if row[0] == "Design":
-                yy = y - 10*mm
-            else:
-                yy = y
+            yy = y - 10*mm if row[0] == "Design" else y
             for i, lab in enumerate(labels):
                 cx = M + i*step
                 c.setFillColorRGB(*self.GR); self.sp(cx, yy-2.5*mm, lab.upper(), "CSB", 6.5, 1.2)
                 c.setFillColorRGB(*self.INK); c.setFont("CR", 10.5); c.drawString(cx, yy-6.8*mm, d[lab])
-        y -= (21*mm if ("Design" in d or "Engraving" in d) else 11*mm)
+        y -= 21*mm if two else 11*mm
 
         n = len(g.stamps)
         cols = 4 if n in self.four_cols else 3
@@ -234,7 +231,7 @@ class Renderer:
         return y - ch - 5*mm
 
     def card(self, s, x, y, cw, ch, desc_lines, ndl):
-        c, M, W = self.c, self.M, self.W
+        c, M = self.c, self.M
         c.setStrokeColorRGB(*LINE); c.setLineWidth(.5); c.setDash()
         c.roundRect(x+1*mm, y-ch, cw-2*mm, ch, 2*mm)
         c.setFillColorRGB(*self.RED); self.sp(x+5*mm, y-6*mm, "No. "+s.no, "CB", 12, .6)
@@ -260,7 +257,7 @@ class Renderer:
             c.setFillColorRGB(*self.GR); c.setFont("CI", 8); c.drawString(x+6*mm, y-ch+3.2*mm, s.note)
             if self.page not in self.footnoted:
                 self.footnoted.add(self.page)
-                c.setFont("CI", 8); c.drawString(M, 11.8*mm, self.cfg["catalogue"]["footnote"])
+                c.drawString(M, 11.8*mm, self.cfg["catalogue"]["footnote"])
 
 
 def build_pdf(cat, out, cover=True):
