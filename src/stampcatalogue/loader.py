@@ -28,6 +28,7 @@ class Group:
     title: str
     subtitle: str
     details: list          # [(label, value)] in canonical order, blanks dropped
+    note: str = ""         # optional short paragraph under the details
     stamps: list = field(default_factory=list)
 
 
@@ -80,8 +81,8 @@ class Article:
 
 @dataclass
 class Issue:
-    """One stamp issue under a topic, with space to mount it.
-    format: "pack" (presentation pack, half-page box), "stamps" (loose stamps) or "sheet" (miniature sheet)."""
+    """One stamp issue under a topic, with empty space to mount it.
+    format: "pack" (presentation pack: bottom half of the page), "stamps" (loose stamps) or "sheet" (miniature sheet)."""
     title: str
     format: str
     issued: str
@@ -152,7 +153,7 @@ def load_catalogue(root=".", config_file="catalogue.toml") -> Catalogue:
             photo_name=r["photo_name"], photo_dates=r["photo_dates"], portrait=r["portrait"],
             portrait_title=r["portrait_title"], portrait_caption=r["portrait_caption"],
             about_heading=r["about_heading"],
-            about_paragraphs=[p for p in r["about_text"].split("\n") if p.strip()],
+            about_paragraphs=_paras(r["about_text"]),
             credit=r["credit"])
     sections = {}
     if (data / "sections.csv").exists():    # optional
@@ -166,7 +167,8 @@ def load_catalogue(root=".", config_file="catalogue.toml") -> Catalogue:
         g = Group(id=r["group_id"], decade=r["decade"], year=r["year"],
                   title=r["title"] or cfg["catalogue"]["default_group_title"],
                   subtitle=r["subtitle"],
-                  details=[(label, r[key]) for key, label in DETAIL_FIELDS if r.get(key)])
+                  details=[(label, r[key]) for key, label in DETAIL_FIELDS if r.get(key)],
+                  note=r.get("note", ""))
         groups[g.id] = g
         monarchs[r["monarch_id"]].groups.append(g)
     for r in _rows(data / "stamps.csv"):

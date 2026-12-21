@@ -1,10 +1,9 @@
 group_id,no,type,denomination,colour,issued,description,note
 g001,1,A,1d,black,"68,158,080",,
-g001,1a,A1,1d,greyish black,,,
 g002,3,A5,1d,reddish brown,"2,468,000,000",,
 g003,8,A6,1d,reddish brown,,,
 g004,10,A8,1d,reddish brown,"32,400,000",,
-g005,16,I,1d,"rose, dated 1.4.1864","13,434,000,000",,
+g005,16,I,1d,"rose, dated 1 April 1864","13,434,000,000",,
 g006,36,S,½d,carmine red,"1,600,276,320",,
 g007,55,AD,½d,green,"902,520,000",,
 g007,56,AE,1d,brownish rose,"1,462,584,000",,

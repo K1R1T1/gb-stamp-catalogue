@@ -20,6 +20,7 @@ All content lives in CSV files in `data/` (UTF-8, header row required). Row orde
 `group_id` (unique, e.g. `g043`), `monarch_id`, `decade` (e.g. `1950s`), `year` (`1952-1954`), `title`
 (heading text next to the year; blank uses `default_group_title` from the config), `subtitle` (optional italic line), then the
 detail columns `date, wm, sheet_size, perforation, design, engraving`. **Blank detail = not shown.**
+`note` (optional short paragraph shown under the details, above the cards; simple `<i>`/`<b>` tags allowed).
 Groups are rendered in file order; a new decade page starts whenever `decade` changes within a monarch.
 
 ## stamps.csv  (one row per card)
@@ -57,7 +58,7 @@ The intro is printed at the top of the topic's first issue page.
 | stampworld | StampWorld catalogue number(s), e.g. `4188-4193` (blank = not shown) |
 | url | source page for your own reference; not printed |
 | description | optional paragraphs about this issue, separated by a newline |
-| list_label | heading over the list, e.g. `ON THE STAMPS` (blank uses `pack_contents_label` from the config) |
+| list_label | heading over the list, e.g. `ON THE STAMPS` (blank uses `list_label` from the config) |
 | list | optional, one line per item as `Name: one sentence`; the name is printed in bold, one item per line |
 | list_style | `lines` (default: bold name, then the sentence) or `table` (an aligned two-column table, e.g. book title and year) |
 | list_columns | for a table, its two column headers as `Left|Right`, e.g. `Full book title|Publication year` |
