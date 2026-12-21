@@ -1,73 +1,115 @@
 # Data format
 
-All content lives in CSV files in `data/` (UTF-8, header row required). Row order is page order.
+All content lives in three CSV files in `data/`, saved as **UTF-8 with BOM** (Excel's "CSV UTF-8" format, so
+characters like ½, – and “ ” open correctly). A header row is required.
 
-## monarchs.csv
-| column | meaning |
+| file | one row per | `kind` values |
+|---|---|---|
+| `pages.csv` | page-level item | `monarch`, `article`, `plate`, `section`, `topic` |
+| `issues.csv` | stamp issue | `group` (penny stamps under a monarch), `watermark` (a watermark-only change), `set` (pack, stamps or sheet under a topic) |
+| `stamps.csv` | stamp card | (no `kind`: every row is one stamp, keyed by its StampWorld number) |
+
+## Conventions used everywhere
+* **The first columns are always `kind, id, parent, title`.** `parent` is the `id` the row belongs to, or the
+  monarch it is placed before (or `end`). Columns a kind doesn't use stay blank. Rows keep their file order,
+  and that is page order.
+* **Numbering follows StampWorld.** A stamp's `no` is its StampWorld number. An issue's `id` is its StampWorld
+  group, e.g. `g4269` (the page `stampworld.com/stamps/Great-Britain/Postage-stamps/g4269/`), which is "g"
+  followed by the first stamp number in the group. Issues without a StampWorld page (the Gibraltar Henry VIII
+  set) use a short slug.
+* **Dates are written `6 May 1840`**: day, month in full, four-digit year. Use `August 1912` when only the
+  month is known, and just the year when only that is known. Ranges use an en dash: `1858–1864` for years,
+  `20 June 1837 – 22 January 1901` for full dates (spaces around the dash).
+* **Text cells** hold one item per line (a newline inside the cell). Simple `<i>` and `<b>` tags are allowed:
+
+  | line | prints as |
+  |---|---|
+  | `Any plain line` | a paragraph |
+  | `## On the stamps` | a small letter-spaced heading |
+  | `- Name: one sentence` | a list line, with the name in bold |
+  | `Left \| Right` | a row of an aligned two-column table; consecutive rows form one table |
+  | `--- \| ---` | placed under the first table row, makes that row the table's column headings |
+  | `Source: …` | the small source line at the foot of the text (or under a caption) |
+
+## pages.csv
+`kind,id,parent,title,subtitle,date,heading,text,image,caption,image_2,caption_2,cypher`
+
+**monarch**: a portrait page, then that monarch's issues. Monarchs appear in file order.
+| column | use |
 |---|---|
-| order | sort key for the monarch pages |
-| id | short slug, referenced by groups.csv (e.g. `queen-victoria`) |
-| name | page title, e.g. `Queen Victoria` |
-| reign | e.g. `20 June 1837 – 22 January 1901` |
-| photo, portrait | file names inside `data/imgs/` (blank = placeholder frame) |
-| photo_name, photo_dates | photograph caption: full name / `DOB – DOD` |
-| portrait_title, portrait_caption | painting caption. **Leave `portrait_title` blank for a single centred photo** (e.g. Edward VIII) |
-| about_heading | `ABOUT THE QUEEN` / `ABOUT THE KING` |
-| about_text | paragraph(s); simple tags `<i>` and `<b>` allowed; separate paragraphs with a newline inside the cell |
-| credit | small source line under the paragraph |
+| id | referenced by `issues.csv` and as `parent` of articles and plates |
+| title | e.g. `Queen Victoria` |
+| date | the reign, e.g. `20 June 1837 – 22 January 1901` |
+| heading | over the text, e.g. `Life and Legacy` |
+| text | the About paragraphs (and an optional `Source:` line) |
+| image, caption | photograph; caption is two lines: full name, then `24 May 1819 – 22 January 1901` |
+| image_2, caption_2 | coronation portrait; caption is two lines: title, then description. **Leave `caption_2` blank for one centred photo** (e.g. Edward VIII) |
+| cypher | the royal cypher image (currently not shown; stamp pages carry a "Great Britain \| <monarch>" footer instead) |
 
-## groups.csv  (one row per issue shown under a decade heading)
-`group_id` (unique, e.g. `g043`), `monarch_id`, `decade` (e.g. `1950s`), `year` (`1952-1954`), `title`
-(heading text next to the year; blank uses `default_group_title` from the config), `subtitle` (optional italic line), then the
-detail columns `date, wm, sheet_size, perforation, design, engraving`. **Blank detail = not shown.**
-`note` (optional short paragraph shown under the details, above the cards; simple `<i>`/`<b>` tags allowed).
-Groups are rendered in file order; a new decade page starts whenever `decade` changes within a monarch.
+**article**: a text page (e.g. the Penny Black). `parent` = the monarch `id` it comes before, or `end`. Uses
+`title`, `subtitle`, `text`. The text shrinks (down to 9.5 pt) and widens to fit on one page; longer text flows
+onto continuation pages. Articles come before plates with the same `parent`.
 
-## stamps.csv  (one row per card)
-`group_id`, `no` (catalogue number), `type`, `denomination` (`1d`, `½d`, `1p`…), `colour`, `issued` (blank hides the
-*Stamps issued* line), `description` (optional italic line, max 2 wrapped lines), `note` (small italic line, e.g. `Not in the set total`).
+**plate**: a full-page illustration. `parent` = monarch `id` or `end`. Uses `title`, `image` (shown whole,
+never cropped) and `caption`, whose `Source:` line is printed small underneath.
 
-## plates.csv  (optional: full-page illustrations)
-`before` (monarch `id` whose page this plate precedes, or `end` for the back of the catalogue), `image` (file in `data/imgs/`, shown whole, never cropped),
-`title`, `caption` (simple `<i>`/`<b>` tags allowed), `credit` (small source line, optional). Delete the file for no plates.
+**section**: a themed section after the monarchs (e.g. pop culture, cricket). `title` (a newline in the cell
+starts a new line, e.g. `Great Britain` / `Pop-Culture`), `subtitle`, `text`. A section with text gets a divider
+page with its title and that introduction; leave `text` blank when the subject's own page is title enough.
 
-## articles.csv  (optional: text pages, e.g. the Penny Black introduction)
-`before` (monarch `id` whose page this article precedes, or `end`), `title`, `subtitle` (optional italic line under the title),
-`body` (paragraphs separated by a newline inside the cell; simple `<i>`/`<b>` tags allowed, e.g. a bold run-in heading),
-`credit` (small source line, optional). Long text flows onto continuation pages. Articles come before any plates with the same `before`.
-Delete the file for no articles.
+**topic**: a subject within a section (e.g. Sherlock Holmes). `parent` = section `id`. Uses `title` and `text`
+(usually why it matters to the world, then its link to Great Britain), printed at the top of its first issue
+page, or on a page of its own when it is too long to share.
 
-## sections.csv  (optional: themed sections after the monarchs, e.g. pop culture, cricket)
-`section_id` (short slug), `title` (a newline inside the cell starts a new title line, e.g. `Great Britain` / `Pop-Culture`),
-`subtitle` (optional italic line), `title_page` (`yes` for a divider page with the title and intro; `no` when the
-section's single topic page is title enough), `intro` (paragraphs separated by a newline inside the cell).
-Sections follow the monarchs and any `end` plates/articles, in file order.
+## issues.csv
+`kind,id,parent,title,subtitle,year,issued,stampworld,wm,sheet_size,perforation,design,engraving,text`
 
-## topics.csv  (one row per subject, e.g. Sherlock Holmes)
-`section_id`, `topic_id` (short slug, referenced by sets.csv), `title`, `intro` (paragraphs separated by a newline;
-simple `<i>`/`<b>` tags allowed; usually why it matters to the world, then its link to Great Britain).
-The intro is printed at the top of the topic's first issue page.
-
-## sets.csv  (one row per issue; one A4 page each, in file order under its topic)
-| column | meaning |
+**group**: penny stamps under a monarch. Each monarch's issues follow the portrait page and flow from page to page; there are no decade headings.
+| column | use |
 |---|---|
-| topic_id | the topic it belongs to |
-| title | the issue's heading, e.g. `2018 Miniature Sheet` |
-| format | `pack` (presentation pack: the bottom half of the page is kept clear for it), `stamps` (loose stamps) or `sheet` (miniature sheet); loose stamps and sheets get all the space left on the page. The space is left empty, with no box or label, so items of any size can be pasted in |
-| issued | issue date, e.g. `17 March 2020` (blank = not shown) |
-| stampworld | StampWorld catalogue number(s), e.g. `4188-4193` (blank = not shown) |
-| url | source page for your own reference; not printed |
-| description | optional paragraphs about this issue, separated by a newline |
-| list_label | heading over the list, e.g. `ON THE STAMPS` (blank uses `list_label` from the config) |
-| list | optional, one line per item as `Name: one sentence`; the name is printed in bold, one item per line |
-| list_style | `lines` (default: bold name, then the sentence) or `table` (an aligned two-column table, e.g. book title and year) |
-| list_columns | for a table, its two column headers as `Left|Right`, e.g. `Full book title|Publication year` |
-| facts_label, facts | optional second table under the list, e.g. `General book information`; one `Label: value` per line |
+| id | StampWorld group, e.g. `g1` |
+| parent | monarch `id` |
+| subtitle | optional italic text beside the year in the left-aligned heading, e.g. `New Daily Stamp` |
+| year | heading year, e.g. `1840` or `1858–1864` |
+| issued | issue date, printed as **Date**, e.g. `6 May 1840` |
+| stampworld | the StampWorld numbers of its stamps, in card order, e.g. `121, 121A, 122, 122A`. Each must be a row in `stamps.csv` |
+| wm, sheet_size, perforation, design, engraving | the rest of the details. **Blank = not shown**. The details print as a table without rules: Date, Design, Engraving, Perforation and Sheet size down the left, and a **WM** column on the right with the watermark's picture (see below); a `wm` that isn't a number, e.g. `None`, prints as text there |
+| text | optional short paragraph under the details, e.g. why the 1841 stamp became reddish brown |
 
-Text shrinks a little (down to 9 pt) if it would otherwise run into the mounting space. When a topic's intro is too
-long to share a page with its first issue (it would need text smaller than 10 pt), the intro gets a page of its own
-and the first issue starts on the next page.
+**watermark**: a watermark-only change, which you can't see on the stamp, so it gets no cards. It is printed as
+the year, then the old watermark → the new one as pictures, with "Watermark updated" and the date.
+| column | use |
+|---|---|
+| id, parent, year | as for a group |
+| wm | the new watermark number. The old one is the watermark in use just before it, in file order |
+| issued | optional date, printed under the sentence, e.g. `August 1912` |
+| text | optional extra line, e.g. which stamps it applies to |
+
+Watermark pictures are `data/imgs/gb_WM<number>.png` (e.g. `gb_WM3.png`). Until a picture is added, a placeholder
+box marked with the number (e.g. `WM13`) is drawn in its place.
+
+**set**: one issue under a topic, one page each, in file order.
+| column | use |
+|---|---|
+| id | StampWorld group, e.g. `g4269` |
+| parent | topic `id` |
+| title | e.g. `2018 Miniature Sheet` |
+| issued | issue date |
+| stampworld | numbers to print, e.g. `4188-4193` (blank = not shown) |
+| text | paragraphs about the issue, then any `## heading`, `- list` lines and `Left \| Right` tables (see above) |
+
+The bottom of every set page (`mount_space_mm` in the config, about half an A4 page) is left empty to paste in a
+presentation pack, loose stamps or a miniature sheet. Text shrinks a little (down to 9 pt) rather than run into
+it. When a topic's introduction is too long to share a page with its first issue (it would need text smaller
+than 10 pt), the introduction gets a page of its own.
+
+## stamps.csv
+`no,denomination,colour,number_issued,description,note`
+
+`no` (StampWorld number, unique), `denomination` (`1d`, `½d`, `1p`…), `colour`, `number_issued`
+(blank hides the *Stamps issued* line), `description` (optional italic line, at most 2 wrapped lines), `note`
+(small italic line, e.g. `Not in the set total`). Every stamp must be listed in exactly one group's `stampworld`.
 
 ## Images
-Put images in `data/imgs/` and refer to them by file name. Any size/format reportlab can read (JPEG/PNG); they are centre-cropped to the frame.
-Keep long edges ≲1800 px to keep the PDF small.
+Put images in `data/imgs/` and refer to them by file name. Any size or format reportlab can read (JPEG/PNG);
+monarch photos are centre-cropped to the frame. Keep long edges under about 1800 px to keep the PDF small.

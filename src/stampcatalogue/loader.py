@@ -1,18 +1,17 @@
-"""Load monarchs / groups / stamps CSV files into plain dataclasses."""
+"""Load pages.csv, issues.csv and stamps.csv into plain dataclasses."""
 from __future__ import annotations
 import csv
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-DETAIL_FIELDS = [("date", "Date"), ("wm", "WM"), ("sheet_size", "Sheet size"),
+DETAIL_FIELDS = [("issued", "Date"), ("wm", "WM"), ("sheet_size", "Sheet size"),
                  ("perforation", "Perforation"), ("design", "Design"), ("engraving", "Engraving")]
 
 
 @dataclass
 class Stamp:
     no: str
-    type: str
     denomination: str
     colour: str
     issued: str = ""
@@ -22,14 +21,16 @@ class Stamp:
 
 @dataclass
 class Group:
+    """Stamps under a monarch, headed by the year and the monarch's cypher. A watermark-only change is a Group
+    with `watermark` = (old, new) and no stamps: it is shown as a short note with the new watermark."""
     id: str
-    decade: str
     year: str
-    title: str
     subtitle: str
     details: list          # [(label, value)] in canonical order, blanks dropped
     note: str = ""         # optional short paragraph under the details
     stamps: list = field(default_factory=list)
+    watermark: tuple = ()  # (from, to) for a watermark change
+    issued: str = ""
 
 
 @dataclass
@@ -46,17 +47,8 @@ class Monarch:
     about_heading: str
     about_paragraphs: list
     credit: str
+    cypher: str = ""       # royal cypher image, shown beside each issue year
     groups: list = field(default_factory=list)
-
-    @property
-    def decades(self):
-        """[(decade, [Group, ...])] preserving CSV order."""
-        out = []
-        for g in self.groups:
-            if not out or out[-1][0] != g.decade:
-                out.append((g.decade, []))
-            out[-1][1].append(g)
-        return out
 
 
 @dataclass
@@ -81,20 +73,11 @@ class Article:
 
 @dataclass
 class Issue:
-    """One stamp issue under a topic, with empty space to mount it.
-    format: "pack" (presentation pack: bottom half of the page), "stamps" (loose stamps) or "sheet" (miniature sheet)."""
+    """One stamp issue under a topic, with empty space below its text to mount it."""
     title: str
-    format: str
     issued: str
-    stampworld: str       # catalogue number(s), printed
-    url: str              # source page, not printed
-    description: list     # paragraphs
-    list_label: str       # heading over `items`, e.g. ON THE STAMPS
-    items: list           # one line each, "Name: sentence"
-    list_style: str = "lines"   # "lines" (bold name, then text) or "table" (aligned columns)
-    list_columns: str = ""      # table headers, "Left|Right"
-    facts_label: str = ""       # heading over `facts`
-    facts: list = field(default_factory=list)   # "Label: value" lines, shown as an aligned table
+    stampworld: str       # StampWorld number(s), printed
+    text: list            # lines: paragraphs, "## heading", "- Name: sentence", "Left | Right" table rows
 
 
 @dataclass
@@ -128,7 +111,7 @@ class Catalogue:
 
 
 def _rows(path):
-    with open(path, newline="", encoding="utf-8") as f:
+    with open(path, newline="", encoding="utf-8-sig") as f:      # UTF-8, with or without Excel's BOM
         return list(csv.DictReader(f))
 
 
@@ -142,57 +125,89 @@ def load_config(root, config_file="catalogue.toml"):
         return tomllib.load(f)
 
 
+def _lines(text):
+    """A cell's lines, keeping a blank first line (e.g. a caption with no title)."""
+    return text.split("\n") if text else []
+
+
+SOURCE = "Source:"
+
+
+def _source(text):
+    """Split off "Source: ..." lines: (the rest of the cell, the source text for the small credit line)."""
+    keep, src = [], []
+    for ln in text.split("\n"):
+        if ln.strip().startswith(SOURCE):
+            src.append(ln.strip()[len(SOURCE):].strip())
+        else:
+            keep.append(ln)
+    return "\n".join(keep).strip("\n"), " ".join(src)
+
+
 def load_catalogue(root=".", config_file="catalogue.toml") -> Catalogue:
+    """Read the three data files:
+    pages.csv   one row per page-level item, by `kind`: monarch, article, plate, section, topic
+    issues.csv  one row per issue, by `kind`: group (penny stamps under a monarch), watermark (a
+                watermark-only change, shown as a note) or set (under a topic)
+    stamps.csv  one row per stamp card, keyed by its StampWorld number; each group lists its numbers
+    Rows of each kind keep their file order."""
     root = Path(root).resolve()
     cfg = load_config(root, config_file)
     data = root / cfg["paths"]["data"]
-    monarchs = {}
-    for r in sorted(_rows(data / "monarchs.csv"), key=lambda r: int(r["order"])):
-        monarchs[r["id"]] = Monarch(
-            id=r["id"], name=r["name"], reign=r["reign"], photo=r["photo"],
-            photo_name=r["photo_name"], photo_dates=r["photo_dates"], portrait=r["portrait"],
-            portrait_title=r["portrait_title"], portrait_caption=r["portrait_caption"],
-            about_heading=r["about_heading"],
-            about_paragraphs=_paras(r["about_text"]),
-            credit=r["credit"])
-    sections = {}
-    if (data / "sections.csv").exists():    # optional
-        for r in _rows(data / "sections.csv"):
-            sections[r["section_id"]] = Section(
-                r["section_id"], r["title"], r.get("subtitle", ""),
-                r.get("title_page", "").strip().lower() in ("yes", "y", "true", "1"),
-                _paras(r.get("intro", "")))
-    groups = {}
-    for r in _rows(data / "groups.csv"):
-        g = Group(id=r["group_id"], decade=r["decade"], year=r["year"],
-                  title=r["title"] or cfg["catalogue"]["default_group_title"],
-                  subtitle=r["subtitle"],
-                  details=[(label, r[key]) for key, label in DETAIL_FIELDS if r.get(key)],
-                  note=r.get("note", ""))
-        groups[g.id] = g
-        monarchs[r["monarch_id"]].groups.append(g)
+    monarchs, sections, topics, plates, articles = {}, {}, {}, [], []
+    for r in _rows(data / "pages.csv"):
+        kind = r["kind"].strip().lower()
+        text, credit = _source(r["text"])
+        if kind == "monarch":
+            photo = _lines(r["caption"]) + ["", ""]
+            title2, _, caption2 = r["caption_2"].partition("\n")
+            monarchs[r["id"]] = Monarch(
+                id=r["id"], name=r["title"], reign=r["date"], photo=r["image"],
+                photo_name=photo[0], photo_dates=photo[1], portrait=r["image_2"],
+                portrait_title=title2, portrait_caption=caption2,
+                about_heading=r["heading"], about_paragraphs=_paras(text), credit=credit, cypher=r["cypher"])
+        elif kind == "article":
+            articles.append(Article(r["parent"], r["title"], r["subtitle"], _paras(text), credit))
+        elif kind == "plate":
+            caption, credit = _source(r["caption"])
+            plates.append(Plate(r["parent"], r["image"], r["title"], caption, credit))
+        elif kind == "section":     # a section with an introduction gets a divider page
+            sections[r["id"]] = Section(r["id"], r["title"], r["subtitle"], bool(_paras(text)), _paras(text))
+        elif kind == "topic":
+            t = topics[r["id"]] = Topic(r["id"], r["title"], _paras(text))
+            sections[r["parent"]].topics.append(t)
+        else:
+            raise ValueError(f"pages.csv: unknown kind {r['kind']!r} (row id {r['id']!r})")
+    stamps = {}
     for r in _rows(data / "stamps.csv"):
-        groups[r["group_id"]].stamps.append(Stamp(
-            no=r["no"], type=r["type"], denomination=r["denomination"], colour=r["colour"],
-            issued=r["issued"], description=r["description"], note=r["note"]))
-    plates = []
-    if (data / "plates.csv").exists():      # optional
-        plates = [Plate(r["before"], r["image"], r["title"], r["caption"], r.get("credit", ""))
-                  for r in _rows(data / "plates.csv")]
-    articles = []
-    if (data / "articles.csv").exists():    # optional
-        articles = [Article(r["before"], r["title"], r.get("subtitle", ""), _paras(r["body"]), r.get("credit", ""))
-                    for r in _rows(data / "articles.csv")]
-    topics = {}
-    if (data / "topics.csv").exists():      # optional
-        for r in _rows(data / "topics.csv"):
-            t = topics[r["topic_id"]] = Topic(r["topic_id"], r["title"], _paras(r.get("intro", "")))
-            sections[r["section_id"]].topics.append(t)
-    if (data / "sets.csv").exists():        # optional
-        for r in _rows(data / "sets.csv"):
-            topics[r["topic_id"]].issues.append(Issue(
-                r["title"], (r.get("format") or "pack").strip().lower(), r.get("issued", ""), r.get("stampworld", ""),
-                r.get("url", ""), _paras(r.get("description", "")), r.get("list_label", ""), _paras(r.get("list", "")),
-                (r.get("list_style") or "lines").strip().lower(), r.get("list_columns", ""),
-                r.get("facts_label", ""), _paras(r.get("facts", ""))))
+        stamps[r["no"].strip()] = Stamp(
+            no=r["no"].strip(), denomination=r["denomination"], colour=r["colour"],
+            issued=r["number_issued"], description=r["description"], note=r["note"])
+    used, wm = set(), ""        # wm: the watermark in use so far, in file order
+    for r in _rows(data / "issues.csv"):
+        kind = r["kind"].strip().lower()
+        if kind == "watermark":
+            monarchs[r["parent"]].groups.append(Group(
+                id=r["id"], year=r["year"], subtitle="", details=[], note=r["text"],
+                watermark=(wm, r["wm"]), issued=r["issued"]))
+            wm = r["wm"]
+        elif kind == "group":
+            nos = [n.strip() for n in r["stampworld"].split(",") if n.strip()]
+            missing = [n for n in nos if n not in stamps]
+            if missing:
+                raise ValueError(f"issues.csv: group {r['id']!r} lists StampWorld numbers not in stamps.csv: {missing}")
+            used.update(nos)
+            wm = r["wm"] or wm
+            g = Group(
+                id=r["id"], year=r["year"], subtitle=r["subtitle"],
+                details=[(label, r[key]) for key, label in DETAIL_FIELDS if r.get(key)], note=r["text"],
+                stamps=[stamps[n] for n in nos])
+            monarchs[r["parent"]].groups.append(g)
+        elif kind == "set":
+            topics[r["parent"]].issues.append(Issue(r["title"], r["issued"], r["stampworld"], _paras(r["text"])))
+        else:
+            raise ValueError(f"issues.csv: unknown kind {r['kind']!r} (row id {r['id']!r})")
+    unused = [n for n in stamps if n not in used]
+    if unused:
+        raise ValueError(f"stamps.csv: StampWorld numbers not listed by any group in issues.csv: {unused}")
     return Catalogue(cfg, root, list(monarchs.values()), plates, articles, list(sections.values()))

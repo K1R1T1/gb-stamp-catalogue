@@ -4,14 +4,11 @@
 title        = "Great Britain Collection Catalogue"   # PDF metadata title
 cover_line1  = "GREAT BRITAIN"
 cover_line2  = "STAMP CATALOGUE"
-cover_tagline = "Penny and half-penny stamps by decade"
-decade_tagline = "GREAT BRITAIN  |  PENNY STAMPS"
-default_group_title = "Queen Victoria, 1819-1901"   # used when groups.csv has no title
+cover_tagline = "Penny and half-penny stamps by reign"
 reigned_label = "REIGNED"
 issued_label  = "STAMPS ISSUED"
 issue_date_label = "ISSUED"            # themed-section issue pages: date line
 stampworld_label = "STAMPWORLD"        # ... and StampWorld numbers
-list_label = "ON THE STAMPS"           # default heading over an issue's list (sets.csv list_label overrides)
 footnote = "Not in the set total: a variety or extra that StampWorld lists but does not count towards the complete set."
 
 [paths]
@@ -26,13 +23,24 @@ semibold = "CrimsonText-SemiBold.ttf"
 bold     = "CrimsonText-Bold.ttf"
 italic   = "CrimsonText-Italic.ttf"
 
-[colours]        # RGB 0-1
-ink    = [0.12, 0.09, 0.07]
-accent = [0.45, 0.08, 0.10]
-grey   = [0.40, 0.35, 0.30]
+[palette]        # named colours (hex); [colours] below refers to them by name
+royal_burgundy = "#78151C"
+antique_gold   = "#AD915E"
+ivory          = "#FAF7F0"   # not used yet
+warm_black     = "#29231F"
+black          = "#000000"
+
+[colours]        # what each part of the page uses: a palette name, a hex colour, or RGB 0-1
+border_outer = "royal_burgundy"   # thick outer page border
+border_inner = "antique_gold"     # thin inner page border
+accent       = "royal_burgundy"   # titles, rules, photo frames
+ink          = [0.12, 0.09, 0.07] # body text
+grey         = [0.40, 0.35, 0.30] # labels, captions, credits
+detail_label = "warm_black"       # issue details table: Date, Design, ... and WM
+detail_value = "black"            # issue details table: the values
 
 [layout]
-paper = "A4"     # "A4" or "Letter" (or pass --paper on the command line)
+paper = "A4"     # "A4", "Letter" or "Sleeve" (19.5 x 26.3 cm), or pass --paper on the command line
 border = true    # true adds the binding margin below for hole punching; false prints without it (or --border / --no-border)
 binding_mm = 12   # extra margin on the punched edge, so 2- or 4-hole punch holes (centred ~12 mm in) clear the border
 duplex = false    # true if printing double-sided: back pages then get the binding margin on the right
@@ -41,5 +49,4 @@ card_height_mm = 76
 mount_box_mm = [30, 36]       # dotted box for the stamp, width x height
 photo_frame_mm = [76, 112]    # portrait frames on the monarch page
 four_column_counts = [4, 7, 8] # groups with these stamp counts use 4 columns, others 3
-pack_space_mm = 130            # empty space kept clear for a presentation pack: the bottom half of the page
-loose_space_min_mm = 70        # loose stamps / miniature sheets: keep at least this much clear below the text
+mount_space_mm = 130           # themed-section issue pages: space kept clear at the foot to paste in a pack, stamps or sheet

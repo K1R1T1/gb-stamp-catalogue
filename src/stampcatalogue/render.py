@@ -18,16 +18,10 @@ DASH = (.5, .45, .4)       # dotted mount box / empty image frame
 FAINT = (.8, .75, .7)      # rule under a card's colour line
 
 
-def _pair(line):
-    """ "Name: text" -> ("Name", "text"); a line without ": " -> (line, "")."""
-    name, sep, rest = line.partition(": ")
-    return (name, rest) if sep else (line, "")
-
-
 def _item(line):
     """List line "Name: text" -> bold name, then the text."""
-    name, rest = _pair(line)
-    return f"<b>{name}</b>  {rest}" if rest else line
+    name, sep, rest = line.partition(": ")
+    return f"<b>{name}</b>  {rest}" if sep else line
 
 
 def register_fonts(cfg, root):
@@ -37,7 +31,17 @@ def register_fonts(cfg, root):
     registerFontFamily("CR", normal="CR", bold="CB", italic="CI", boldItalic="CB")
 
 
-PAPER = {"a4": A4, "letter": LETTER}
+def _colour(value, palette):
+    """A palette name, a hex string like "#78151C", or an [r, g, b] list (0-1) -> (r, g, b)."""
+    if isinstance(value, str):
+        value = palette.get(value, value)
+    if isinstance(value, str):
+        h = value.lstrip("#")
+        return tuple(int(h[i:i+2], 16) / 255 for i in (0, 2, 4))
+    return tuple(value)
+
+
+PAPER = {"a4": A4, "letter": LETTER, "sleeve": (195*mm, 263*mm)}   # sleeve: 19.5 x 26.3 cm display sleeve
 
 
 class Renderer:
@@ -56,16 +60,18 @@ class Renderer:
         self.mount = tuple(v * mm for v in L["mount_box_mm"])
         self.frame_wh = tuple(v * mm for v in L["photo_frame_mm"])
         self.four_cols = set(L["four_column_counts"])
-        self.INK, self.RED, self.GR = tuple(col["ink"]), tuple(col["accent"]), tuple(col["grey"])
+        rgb = lambda key: _colour(col[key], self.cfg.get("palette", {}))
+        self.INK, self.RED, self.GR = rgb("ink"), rgb("accent"), rgb("grey")
+        self.BORDER_OUT, self.BORDER_IN = rgb("border_outer"), rgb("border_inner")
+        self.LABEL, self.VALUE = rgb("detail_label"), rgb("detail_value")
         self.imgdir = self.root / self.cfg["paths"]["images"]
         self.cover = cover
         self.c = canvas.Canvas(str(out), pagesize=self.pagesize)
         self.c.setTitle(self.cfg["catalogue"]["title"])
         self.page = 0
         self.footnoted = set()
-        self.decade = ""
-        self.pack_space = L["pack_space_mm"] * mm           # kept clear at the foot of a presentation-pack page
-        self.loose_space = L["loose_space_min_mm"] * mm     # kept clear below loose stamps / miniature sheets
+        self.monarch_name = ""  # current monarch, named in the footer of each stamp page
+        self.mount_space = L["mount_space_mm"] * mm         # kept clear at the foot of every issue page
 
     # ---- primitives -------------------------------------------------------
     def sp(self, x, y, t, f, s, spacing=1.2, al="l"):
@@ -81,13 +87,22 @@ class Renderer:
         return ParagraphStyle(f"body{fs}/{leading}", fontName="CR", fontSize=fs, leading=leading,
                               alignment=TA_JUSTIFY, textColor=self.INK)
 
+    def text_column(self):
+        """(x, width) of the centred text column on monarch and plate pages."""
+        avail = self.W - 2*self.M
+        tw = max(avail - 60*mm, min(avail - 20*mm, 110*mm))
+        return self.M + (avail - tw)/2, tw
+
     def page_title(self, text):
         """Large red letter-spaced title near the top of the page, with a rule under it (shrinks to fit)."""
         c, W, H, M = self.c, self.W, self.H, self.M
         fs = 28
-        while pdfmetrics.stringWidth(text.upper(), "CB", fs) + 5*len(text) > W - 2*M - 10*mm and fs > 14:
+        room, sp = W - 2*M - 10*mm, 5
+        while pdfmetrics.stringWidth(text.upper(), "CB", fs) + sp*len(text) > room and fs > 14:
             fs -= .5
-        c.setFillColorRGB(*self.RED); self.sp(W/2, H-M-14*mm, text.upper(), "CB", fs, 5, "c")
+        while pdfmetrics.stringWidth(text.upper(), "CB", fs) + sp*len(text) > room and sp > 1:
+            sp -= .25       # a long title: tighten the letter spacing once the size is at its minimum
+        c.setFillColorRGB(*self.RED); self.sp(W/2, H-M-14*mm, text.upper(), "CB", fs, sp, "c")
         c.setStrokeColorRGB(*self.RED); c.setLineWidth(.6)
         c.line(M+40*mm, H-M-20*mm, W-M-40*mm, H-M-20*mm)
 
@@ -96,8 +111,8 @@ class Renderer:
         self.page += 1
         if not self.duplex or self.page % 2 == 1:      # front pages are punched on the left
             c.translate(self.binding, 0)
-        c.setStrokeColorRGB(*self.RED); c.setLineWidth(1.4); c.rect(8*mm, 8*mm, W-16*mm, H-16*mm)
-        c.setLineWidth(.4); c.rect(9.8*mm, 9.8*mm, W-19.6*mm, H-19.6*mm)
+        c.setStrokeColorRGB(*self.BORDER_OUT); c.setLineWidth(1.4); c.rect(8*mm, 8*mm, W-16*mm, H-16*mm)
+        c.setStrokeColorRGB(*self.BORDER_IN); c.setLineWidth(.6); c.rect(9.8*mm, 9.8*mm, W-19.6*mm, H-19.6*mm)
 
     # ---- pages ------------------------------------------------------------
     def build(self):
@@ -106,8 +121,8 @@ class Renderer:
         for m in self.cat.monarchs:
             self.inserts(m.id)
             self.monarch_page(m)
-            for decade, groups in m.decades:
-                self.decade_pages(decade, groups)
+            if m.groups:
+                self.stamp_pages(m)
         self.inserts("end")
         for s in self.cat.sections:
             self.section_pages(s)
@@ -162,7 +177,11 @@ class Renderer:
         c, W, H, M = self.c, self.W, self.H, self.M
         self.frame()
         self.page_title(pl.title)
-        top, maxw, maxh = H-M-32*mm, W-2*M-20*mm, 175*mm
+        tx, tw = self.text_column()
+        st = ParagraphStyle("pc", fontName="CI", fontSize=12, leading=17, alignment=1, textColor=self.INK)
+        p = Paragraph(pl.caption, st); _, ph = p.wrap(tw, 60*mm)
+        top, maxw = H-M-32*mm, W-2*M-20*mm
+        maxh = min(175*mm, top - 10*mm - ph - (8*mm if pl.credit else 0) - (M + 4*mm))
         path = self.imgdir / pl.image
         yb = top - maxh
         if path.exists():
@@ -171,18 +190,28 @@ class Renderer:
             c.drawImage(ir, W/2-dw/2, yb, dw, dh)
             c.setStrokeColorRGB(*self.RED); c.setLineWidth(.8); c.rect(W/2-dw/2, yb, dw, dh)
         yy = yb - 10*mm
-        st = ParagraphStyle("pc", fontName="CI", fontSize=12, leading=17, alignment=1, textColor=self.INK)
-        p = Paragraph(pl.caption, st); _, ph = p.wrap(W-2*M-60*mm, 60*mm)
-        p.drawOn(c, M+30*mm, yy-ph)
+        p.drawOn(c, tx, yy-ph)
         if pl.credit:
             c.setFillColorRGB(*self.GR); c.setFont("CI", 8); c.drawCentredString(W/2, yy-ph-6*mm, pl.credit)
         c.showPage()
 
     def article_pages(self, a):
-        """Title, italic subtitle, then justified paragraphs flowing onto continuation pages."""
+        """Title, italic subtitle, then justified paragraphs. The text shrinks (down to 9.5 pt) and widens to
+        fit on one page; if it still doesn't fit, it flows onto continuation pages at full size."""
         c, W, H, M = self.c, self.W, self.H, self.M
-        x, tw, bottom = M + 22*mm, W - 2*M - 44*mm, M + 8*mm
-        st = self.body_style(11.5, 16.5)
+        bottom = M + 8*mm
+        top = H-M-(38*mm if a.subtitle else 30*mm)
+        room = top - bottom - (6*mm if a.credit else 0)
+        x, tw, gap = M + 8*mm, W - 2*M - 16*mm, 3.5*mm
+        fs = 11.5
+        while fs >= 9.5:
+            st = self.body_style(fs, fs*1.4); gap = fs*.3*mm
+            if sum(Paragraph(t, st).wrap(tw, H)[1] + gap for t in a.paragraphs) <= room:
+                break
+            fs -= .25
+        else:                                       # too long for one page: original layout, continued
+            x, tw, gap = M + 22*mm, W - 2*M - 44*mm, 3.5*mm
+            st = self.body_style(11.5, 16.5)
 
         def start(cont):
             self.frame()
@@ -211,7 +240,7 @@ class Renderer:
                 p.drawOn(c, x, y - ph)
                 c.showPage(); y = start(True)
                 continue
-            p.drawOn(c, x, y - ph); y -= ph + 3.5*mm
+            p.drawOn(c, x, y - ph); y -= ph + gap
         if a.credit:
             c.setFillColorRGB(*self.GR); c.setFont("CI", 8); c.drawString(x, max(y - 2*mm, bottom), a.credit)
         c.showPage()
@@ -268,9 +297,9 @@ class Renderer:
     ISSUE_MIN_FS = 9            # body text never shrinks below this
     INTRO_SHARE_MIN_FS = 10     # below this, the topic intro moves to a page of its own
 
-    def _floor(self, iss):
-        """Lowest y the text may reach: the bottom half is kept clear for a pack."""
-        return self.M + (self.pack_space if iss.format == "pack" else self.loose_space) + 5*mm
+    def _floor(self):
+        """Lowest y the text may reach: the bottom of the page is kept clear to mount the issue."""
+        return self.M + self.mount_space + 5*mm
 
     def _issue_blocks(self, t, iss, with_intro, fs):
         c, W, H, M = self.c, self.W, self.H, self.M
@@ -311,13 +340,16 @@ class Renderer:
                 para(q)
             blocks.append((3*mm, lambda y: None))
 
-        head_fs = 15 if with_intro else 20
+        head_fs, head_sp = (15, 2) if with_intro else (20, 3)
+        title = iss.title.upper()
+        while pdfmetrics.stringWidth(title, "CB", head_fs) + head_sp*(len(title)-1) > W - 2*M - 10*mm and head_fs > 10:
+            head_fs -= .5; head_sp = max(head_sp - .2, 1)      # long titles shrink to fit the width
         info = "  |  ".join(v for v in (iss.issued and k["issue_date_label"] + " " + iss.issued,
                                          iss.stampworld and k["stampworld_label"] + " " + iss.stampworld) if v)
 
         def heading(y):
             y -= head_fs*.45*mm
-            c.setFillColorRGB(*self.RED); self.sp(W/2, y, iss.title.upper(), "CB", head_fs, 2 if with_intro else 3, "c")
+            c.setFillColorRGB(*self.RED); self.sp(W/2, y, title, "CB", head_fs, head_sp, "c")
             y -= 4*mm
             if not with_intro:
                 c.setStrokeColorRGB(*self.RED); c.setLineWidth(.6); c.line(M+40*mm, y, W-M-40*mm, y)
@@ -326,22 +358,25 @@ class Renderer:
                 c.setFillColorRGB(*self.GR); self.sp(W/2, y-2.5*mm, info.upper(), "CSB", 7.5, 1.5, "c")
         blocks.append((head_fs*.45*mm + 4*mm + (0 if with_intro else 2*mm) + (6.5*mm if info else 0) + 3*mm, heading))
 
-        for q in iss.description:
-            para(q)
-        if iss.items:
-            blocks.append((2*mm, lambda y: None))
-            label(iss.list_label or k["list_label"])
-            if iss.list_style == "table":
-                hdr = tuple(iss.list_columns.split("|", 1)) if "|" in iss.list_columns else None
-                table([_pair(q) for q in iss.items], hdr)
+        lines, i = iss.text, 0
+        while i < len(lines):
+            ln = lines[i]
+            if ln.startswith("## "):                # small heading
+                blocks.append((2*mm, lambda y: None)); label(ln[3:])
+            elif ln.startswith("- "):               # list item: bold name, then the sentence
+                para(_item(ln[2:]), ls, .4*mm)
+            elif " | " in ln:                       # table: consecutive "Left | Right" rows
+                rows = []
+                while i < len(lines) and " | " in lines[i]:
+                    rows.append(tuple(c.strip() for c in lines[i].split(" | ", 1))); i += 1
+                header = None
+                if len(rows) > 1 and set("".join(rows[1])) <= set("-: "):   # "--- | ---" marks a header row
+                    header, rows = rows[0], rows[2:]
+                table(rows, header)
+                continue
             else:
-                for q in iss.items:
-                    para(_item(q), ls, .4*mm)
-        if iss.facts:
-            blocks.append((2*mm, lambda y: None))
-            if iss.facts_label:
-                label(iss.facts_label)
-            table([_pair(q) for q in iss.facts], first_w=40*mm)
+                para(ln)
+            i += 1
         return blocks
 
     def _top(self, with_intro):
@@ -349,7 +384,7 @@ class Renderer:
 
     def _fit(self, t, iss, with_intro):
         """Largest body size (11 down to ISSUE_MIN_FS) whose blocks fit above the floor."""
-        top, floor, fs = self._top(with_intro), self._floor(iss), 11
+        top, floor, fs = self._top(with_intro), self._floor(), 11
         while fs > self.ISSUE_MIN_FS and top - sum(h for h, _ in self._issue_blocks(t, iss, with_intro, fs)) < floor:
             fs -= .25
         return fs
@@ -370,8 +405,8 @@ class Renderer:
 
     def issue_page(self, t, iss, with_intro):
         """One page per issue: (topic title and intro), issue heading with date and StampWorld numbers,
-        description, list (lines or an aligned table), facts table, then empty space to paste the issue in:
-        the bottom half of the page is kept clear for a presentation pack, loose stamps or sheets use the rest."""
+        then its text (paragraphs, headings, lists, tables), then empty space to paste the issue in: the bottom
+        of the page (`mount_space_mm`) is always kept clear, enough for a presentation pack."""
         c, W, H, M = self.c, self.W, self.H, self.M
         self.frame()
         if with_intro:
@@ -391,83 +426,181 @@ class Renderer:
         c.setFillColorRGB(*self.INK); self.sp(W/2, H-M-37*mm, m.reign, "CR", 15, .8, "c")
         top = H-M-50*mm
         st = self.body_style()
+        tx, tw = self.text_column()
         paras = [Paragraph(t, st) for t in m.about_paragraphs]
-        text_h = sum(q.wrap(W-2*M-60*mm, 200*mm)[1] + 4*mm for q in paras) + (6*mm if m.credit else 0)
+        text_h = sum(q.wrap(tw, 200*mm)[1] + 4*mm for q in paras) + (6*mm if m.credit else 0)
         # On shorter paper (Letter) shrink the photographs, keeping their shape, so the text still fits.
         fw, fh = self.frame_wh
         h = min(fh, top - 31*mm - text_h - (M + 4*mm)) if paras else fh
-        size = (fw*h/fh, h)
+        w = fw*h/fh
+        if m.portrait_title:    # two frames side by side must fit inside the border (narrow paper)
+            w = min(w, (W - 2*M - 8*mm)/2)
+        h = w*fh/fw; size = (w, h)
+        off = min(45*mm, (W - 2*M - w)/2)     # centre of each frame from the middle of the page
         photo = [m.photo_name, m.photo_dates]
         if m.portrait_title:    # photograph left, painting right
-            self.image_slot(W/2-45*mm, top, m.photo, photo, size)
-            self.image_slot(W/2+45*mm, top, m.portrait, [m.portrait_title, m.portrait_caption], size)
+            self.image_slot(W/2-off, top, m.photo, photo, size)
+            self.image_slot(W/2+off, top, m.portrait, [m.portrait_title, m.portrait_caption], size)
         else:                   # single centred photograph (e.g. no coronation)
             self.image_slot(W/2, top, m.photo, photo, size)
         if paras:
             ty = top - h - 22*mm
             c.setFillColorRGB(*self.GR); self.sp(W/2, ty, m.about_heading, "CSB", 8, 2.5, "c")
             c.setStrokeColorRGB(*LINE); c.setLineWidth(.5)
-            c.line(M+30*mm, ty-3*mm, W-M-30*mm, ty-3*mm)
+            c.line(tx, ty-3*mm, tx+tw, ty-3*mm)
             yy = ty - 9*mm
             for q in paras:
-                _, ph = q.wrap(W-2*M-60*mm, 200*mm)
-                q.drawOn(c, M+30*mm, yy-ph); yy -= ph + 4*mm
+                _, ph = q.wrap(tw, 200*mm)
+                q.drawOn(c, tx, yy-ph); yy -= ph + 4*mm
             if m.credit:
-                c.setFillColorRGB(*self.GR); c.setFont("CI", 8); c.drawString(M+30*mm, yy-2*mm, m.credit)
+                c.setFillColorRGB(*self.GR); c.setFont("CI", 8); c.drawString(tx, yy-2*mm, m.credit)
         c.showPage()
 
-    def head(self, cont):
-        c, W, H, M = self.c, self.W, self.H, self.M
-        self.frame(); y = H - M - 2*mm
-        c.setFillColorRGB(*self.RED)
-        self.sp(W/2, y-4*mm, "THE "+self.decade+(" (CONTINUED)" if cont else ""), "CB", 18 if cont else 26, 4, "c")
-        if not cont:
-            c.setFillColorRGB(*self.INK)
-            self.sp(W/2, y-11*mm, self.cfg["catalogue"]["decade_tagline"], "CSB", 9, 2.5, "c")
-            c.setStrokeColorRGB(*self.RED); c.setLineWidth(.6)
-            c.line(M+40*mm, y-15*mm, W-M-40*mm, y-15*mm)
-            return y - 18*mm
-        return y - 12*mm
+    def new_page(self):
+        """Start a stamp page: the frame, and a centred footer "Great Britain | <monarch>"."""
+        c, W, H = self.c, self.W, self.H
+        self.frame()
+        if self.monarch_name:
+            c.setFillColorRGB(*self.GR)
+            c.setFont("CR", 9); c.drawCentredString(W/2, 12.3*mm, f"Great Britain  |  {self.monarch_name}")
+        return H - self.M + 2*mm
 
-    def decade_pages(self, decade, groups):
-        self.decade = decade
-        y = self.head(False)
-        for g in groups:
+    def stamp_pages(self, m):
+        self.monarch_name = m.name
+        y = self.new_page()
+        for g in m.groups:
             y = self.group(g, y)
         self.c.showPage()
 
+    HEAD_H = 11*mm      # year heading, down to the rule under it
+    FLOOR = 21*mm       # lowest point stamp-page content may reach, clear of the footnote and footer
+
+    def group_head(self, year, subtitle, y):
+        """Left-aligned: the year in red, the subtitle beside it in italics, then a rule across the page."""
+        c, W, M = self.c, self.W, self.M
+        w1 = pdfmetrics.stringWidth(year, "CB", 22) + (len(year)-1)
+        c.setFillColorRGB(*self.RED); self.sp(M, y-8*mm, year, "CB", 22, 1)
+        if subtitle:
+            room, fs = W - 2*M - w1 - 5*mm, 11
+            while pdfmetrics.stringWidth(subtitle, "CI", fs) > room and fs > 8:
+                fs -= .25
+            c.setFillColorRGB(*self.INK); c.setFont("CI", fs); c.drawString(M + w1 + 5*mm, y-8*mm, subtitle)
+        y -= self.HEAD_H
+        c.setStrokeColorRGB(*self.RED); c.setLineWidth(.5); c.line(M, y, W-M, y)
+        return y - 4.5*mm
+
+    def wm_picture(self, n, x, top, h, box_w=None):
+        """Watermark `n` from (x, top): data/imgs/gb_WM<n>.png, or a placeholder box marked WM<n>.
+        Without `box_w` it is drawn `h` tall and returns its width. With `box_w` it fits inside a box_w x h
+        space, keeping its shape, centred in it, and returns box_w (pictures come in different shapes)."""
+        c, img = self.c, self.imgdir / f"gb_WM{n}.png"
+        if box_w:
+            ratio = .75
+            if img.exists():
+                iw, ih = ImageReader(str(img)).getSize(); ratio = iw/ih
+            ph = min(h, box_w / ratio)
+            self.wm_picture(n, x + (box_w - ph*ratio)/2, top - (h - ph)/2, ph)
+            return box_w
+        if img.exists():
+            ir = ImageReader(str(img)); iw, ih = ir.getSize(); w = h * iw/ih
+            c.drawImage(ir, x, top - h, w, h, mask="auto")
+            return w
+        w = h * .75
+        c.setStrokeColorRGB(*self.INK); c.setLineWidth(.6); c.rect(x + w*.06, top - h*.97, w*.88, h*.85)
+        label = f"WM{n}"
+        fs = min(h / mm * 1.2, w * .7 / pdfmetrics.stringWidth(label, "CSB", 1))   # fits inside the box
+        c.setFillColorRGB(*self.GR); c.setFont("CSB", fs)
+        c.drawCentredString(x + w/2, top - h*.55 - fs*.3, label)
+        return w
+
+    def watermark_note(self, g, y):
+        """A watermark-only change: the old and new watermarks with an arrow between, then the date."""
+        c, M = self.c, self.M
+        old, new = g.watermark
+        ph = 22*mm
+        note = Paragraph(g.note, self.body_style(9.5, 12.5)) if g.note else None
+        nh = note.wrap(self.W - 2*M - 75*mm, 50*mm)[1] if note else 0
+        need = self.HEAD_H + 4.5*mm + max(ph, 6*mm + (5*mm if g.issued else 0) + nh) + 6*mm
+        if y - need < self.FLOOR:
+            c.showPage(); y = self.new_page()
+        y = self.group_head(g.year, "", y)
+        x = M
+        if old:
+            x += self.wm_picture(old, x, y, ph, box_w=ph*.8) + 3*mm
+            ay = y - ph*.55
+            c.setStrokeColorRGB(*self.RED); c.setFillColorRGB(*self.RED); c.setLineWidth(1)
+            c.line(x, ay, x + 9*mm, ay)
+            pth = c.beginPath(); pth.moveTo(x + 10.5*mm, ay); pth.lineTo(x + 8*mm, ay + 1.4*mm)
+            pth.lineTo(x + 8*mm, ay - 1.4*mm); pth.close(); c.drawPath(pth, stroke=0, fill=1)
+            x += 13.5*mm
+        x += self.wm_picture(new, x, y, ph, box_w=ph*.8) + 7*mm
+        c.setFillColorRGB(*self.INK); c.setFont("CSB", 12); c.drawString(x, y - 8*mm, "Watermark updated")
+        yy = y - 8*mm
+        if g.issued:
+            yy -= 5.5*mm; c.setFillColorRGB(*self.GR); c.setFont("CI", 10.5); c.drawString(x, yy, g.issued)
+        if note:
+            note.drawOn(c, x, yy - 3*mm - nh); yy -= 3*mm + nh
+        return min(y - ph, yy) - 6*mm
+
     # ---- a group of stamps -------------------------------------------------
+    DETAIL_ROWS = ["Date", "Design", "Engraving", "Perforation", "Sheet size"]   # table order
+    ROW_H, WM_COL, WM_MIN = 6.2*mm, 34*mm, 21*mm
+
+    def details_table(self, d, top=None):
+        """An issue's details as a three-column table without rules: label | value | the watermark.
+        Labels and values are the same size; labels in the `detail_label` colour, values in `detail_value`.
+        The WM column has its heading in the first row and the watermark picture filling the rows below
+        (text such as "None" when the watermark isn't numbered). With `top` None it only measures.
+        Returns the table's height."""
+        c, W, M = self.c, self.W, self.M
+        FS = 10.5
+        rows = [(k, d[k]) for k in self.DETAIL_ROWS if d.get(k)]
+        wm = d.get("WM", "").strip()
+        lw = 28*mm
+        vw = W - 2*M - lw - (self.WM_COL if wm else 0)
+        lines = [simpleSplit(v, "CR", FS, vw - 3*mm) or [""] for _, v in rows]
+        hs = [self.ROW_H + (len(ls)-1)*4.4*mm for ls in lines]
+        h = max(sum(hs), self.ROW_H + self.WM_MIN if wm else 0)
+        if top is None:
+            return h
+        y = top
+        for (lab, _), ls, rh in zip(rows, lines, hs):
+            c.setFillColorRGB(*self.LABEL); c.setFont("CSB", FS); c.drawString(M, y - 4.3*mm, lab)
+            c.setFillColorRGB(*self.VALUE); c.setFont("CR", FS)
+            for q, ln in enumerate(ls):
+                c.drawString(M + lw, y - 4.3*mm - q*4.4*mm, ln)
+            y -= rh
+        if wm:
+            x0 = W - M - self.WM_COL
+            c.setFillColorRGB(*self.LABEL); c.setFont("CSB", FS)
+            c.drawCentredString(x0 + self.WM_COL/2, top - 4.3*mm, "WM")
+            room = h - self.ROW_H
+            if wm.isdigit():
+                bw, bh = self.WM_COL - 6*mm, room - 3*mm
+                self.wm_picture(wm, x0 + 3*mm, top - self.ROW_H - 1.5*mm, bh, box_w=bw)
+            else:
+                c.setFillColorRGB(*self.VALUE); c.setFont("CR", FS)
+                c.drawCentredString(x0 + self.WM_COL/2, top - self.ROW_H - room/2 - 1.5*mm, wm)
+        return h
+
     def group(self, g, y):
+        if g.watermark:
+            return self.watermark_note(g, y)
         c, W, M, CH = self.c, self.W, self.M, self.CH
         d = dict(g.details)
-        two = "Design" in d or "Engraving" in d
+        details_h = self.details_table(d) + 5*mm
         TW = W - 2*M
         note = None
         if g.note:
             note = Paragraph(g.note, self.body_style(9.5, 12.5)); _, note_h = note.wrap(TW, 100*mm)
-        need = (9*mm + 4.5*mm + (5*mm if g.subtitle else 0) + (21*mm if two else 11*mm) + CH
+        need = (self.HEAD_H + 4.5*mm + details_h + CH
                 + (note_h + 4*mm if note else 0)
                 + (4*mm if any(s.description for s in g.stamps) else 0) + 5*mm)
-        if y - need < 10.3*mm:
-            c.showPage(); y = self.head(True)
-        w1 = pdfmetrics.stringWidth(g.year, "CB", 22) + (len(g.year)-1)
-        w2 = pdfmetrics.stringWidth(g.title, "CSB", 14) + .4*(len(g.title)-1)
-        x0 = W/2 - (w1 + 5*mm + w2)/2
-        c.setFillColorRGB(*self.RED); self.sp(x0, y-5*mm, g.year, "CB", 22, 1)
-        c.setFillColorRGB(*self.INK); self.sp(x0+w1+5*mm, y-5*mm, g.title, "CSB", 14, .4)
-        y -= 9*mm
-        c.setStrokeColorRGB(*self.RED); c.setLineWidth(.5); c.line(M, y, W-M, y); y -= 4.5*mm
-        if g.subtitle:
-            c.setFillColorRGB(*self.INK); c.setFont("CI", 10.5)
-            c.drawCentredString(W/2, y-3*mm, g.subtitle); y -= 5*mm
-        for row, step in ((["Date", "WM", "Sheet size", "Perforation"], TW/4), (["Design", "Engraving"], TW/2)):
-            labels = [k for k in row if k in d]
-            yy = y - 10*mm if row[0] == "Design" else y
-            for i, lab in enumerate(labels):
-                cx = M + i*step
-                c.setFillColorRGB(*self.GR); self.sp(cx, yy-2.5*mm, lab.upper(), "CSB", 6.5, 1.2)
-                c.setFillColorRGB(*self.INK); c.setFont("CR", 10.5); c.drawString(cx, yy-6.8*mm, d[lab])
-        y -= 21*mm if two else 11*mm
+        if y - need < self.FLOOR:
+            c.showPage(); y = self.new_page()
+        y = self.group_head(g.year, g.subtitle, y)
+        self.details_table(d, y + 1.5*mm)
+        y -= details_h
         if note:
             note.drawOn(c, M, y-note_h); y -= note_h + 4*mm
 
@@ -481,8 +614,8 @@ class Renderer:
             r, k = divmod(i, cols)
             if k == 0 and r > 0:
                 y -= ch + 3*mm
-                if y - ch < 10.5*mm:
-                    c.showPage(); y = self.head(True)
+                if y - ch < self.FLOOR:
+                    c.showPage(); y = self.new_page() - 4*mm
                     c.setFillColorRGB(*self.RED)
                     self.sp(W/2, y-4*mm, g.year+" (CONTINUED)", "CB", 13, 1.5, "c"); y -= 10*mm
             self.card(s, M + k*cw, y, cw, ch, dls[i], ndl)
@@ -492,10 +625,8 @@ class Renderer:
         c, M = self.c, self.M
         c.setStrokeColorRGB(*LINE); c.setLineWidth(.5); c.setDash()
         c.roundRect(x+1*mm, y-ch, cw-2*mm, ch, 2*mm)
-        c.setFillColorRGB(*self.RED); self.sp(x+5*mm, y-6*mm, "No. "+s.no, "CB", 12, .6)
-        t = "TYPE " + s.type
-        c.setFillColorRGB(*self.GR)
-        self.sp(x+cw-4*mm-pdfmetrics.stringWidth(t, "CSB", 7)-1.2*(len(t)-1), y-5.8*mm, t, "CSB", 7, 1.2)
+        n = "No. " + s.no
+        c.setFillColorRGB(*self.RED); self.sp(x+5*mm, y-6*mm, n, "CB", 12, .6)
         c.setStrokeColorRGB(*DASH); c.setLineWidth(.6); c.setDash(1.6, 1.6)
         bw, bh = self.mount; bx = x + (cw-bw)/2; by = y - 10*mm - bh
         c.rect(bx, by, bw, bh); c.setDash()
@@ -515,7 +646,7 @@ class Renderer:
             c.setFillColorRGB(*self.GR); c.setFont("CI", 8); c.drawString(x+6*mm, y-ch+3.2*mm, s.note)
             if self.page not in self.footnoted:
                 self.footnoted.add(self.page)
-                c.drawString(M, 11.8*mm, self.cfg["catalogue"]["footnote"])
+                c.drawString(M, 17*mm, self.cfg["catalogue"]["footnote"])
 
 
 def build_pdf(cat, out, cover=True):

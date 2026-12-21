@@ -10,8 +10,8 @@ def main(argv=None):
     ap.add_argument("--config", default="catalogue.toml")
     ap.add_argument("-o", "--output", help="output PDF (overrides paths.output)")
     ap.add_argument("--only", help="comma-separated monarch ids to build (e.g. queen-victoria)")
-    ap.add_argument("--paper", type=str.lower, choices=["a4", "letter"],
-                    help="paper size (overrides layout.paper; default A4)")
+    ap.add_argument("--paper", type=str.lower, choices=["a4", "letter", "sleeve"],
+                    help="paper size: a4, letter or sleeve (19.5 x 26.3 cm); overrides layout.paper")
     ap.add_argument("--border", action=argparse.BooleanOptionalAction, default=None,
                     help="--border adds the hole-punch binding margin, --no-border leaves it out (overrides layout.border)")
     ap.add_argument("--no-cover", action="store_true", help="omit the cover page")
