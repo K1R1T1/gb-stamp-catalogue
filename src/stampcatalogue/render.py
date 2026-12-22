@@ -1,6 +1,6 @@
-"""PDF renderer (reportlab). All text, colours, fonts and sizes come from the
-catalogue config and the CSV-backed data model; nothing here is monarch-specific."""
-from __future__ import annotations
+"""Renderer (reportlab). All text, colours, fonts and sizes come from the catalogue config and the
+CSV-backed data model; nothing here is monarch-specific. It draws on a reportlab canvas: a real one for
+the PDF, or pptx_canvas.PptxCanvas, which turns the same drawing into editable PowerPoint slides."""
 from pathlib import Path
 from reportlab.lib.enums import TA_JUSTIFY
 from reportlab.lib.pagesizes import A4, LETTER
@@ -11,7 +11,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.pdfmetrics import registerFontFamily
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
-from reportlab.platypus import Paragraph, Table, TableStyle
+from reportlab.platypus import Flowable, Frame, ImageAndFlowables, Paragraph, Table, TableStyle
 
 LINE = (.82, .79, .76)     # light card border / rules
 DASH = (.5, .45, .4)       # dotted mount box / empty image frame
@@ -41,11 +41,36 @@ def _colour(value, palette):
     return tuple(value)
 
 
+class FramedImage(Flowable):
+    """An image in a thin frame, with a centred caption under it: a bold title line, then italic lines."""
+    def __init__(self, path, w, h, lines, frame_rgb, title_style, caption_style):
+        super().__init__()
+        self.path, self.w, self.h, self.frame_rgb = path, w, h, frame_rgb
+        self.caps = [Paragraph(t, title_style if i == 0 else caption_style) for i, t in enumerate(lines) if t]
+        self.cap_h = sum(q.wrap(w + 10*mm, 100*mm)[1] for q in self.caps) + (3*mm if self.caps else 0)
+
+    def wrap(self, aw, ah):
+        return self.w, self.h + self.cap_h
+
+    _restrictSize = wrap        # ImageAndFlowables sizes its image with these two
+
+    def _unRestrictSize(self):
+        pass
+
+    def draw(self):
+        c = self.canv
+        c.drawImage(str(self.path), 0, self.cap_h, self.w, self.h)
+        c.setStrokeColorRGB(*self.frame_rgb); c.setLineWidth(.8); c.rect(0, self.cap_h, self.w, self.h)
+        y = self.cap_h - 3*mm
+        for q in self.caps:
+            _, qh = q.wrap(self.w + 10*mm, 100*mm); q.drawOn(c, -5*mm, y - qh); y -= qh
+
+
 PAPER = {"a4": A4, "letter": LETTER, "sleeve": (195*mm, 263*mm)}   # sleeve: 19.5 x 26.3 cm display sleeve
 
 
 class Renderer:
-    def __init__(self, cat, out, cover=True):
+    def __init__(self, cat, out, cover=True, canvas_cls=canvas.Canvas):
         self.cat, self.cfg, self.root = cat, cat.config, cat.root
         register_fonts(self.cfg, self.root)
         L, col = self.cfg["layout"], self.cfg["colours"]
@@ -66,22 +91,19 @@ class Renderer:
         self.LABEL, self.VALUE = rgb("detail_label"), rgb("detail_value")
         self.imgdir = self.root / self.cfg["paths"]["images"]
         self.cover = cover
-        self.c = canvas.Canvas(str(out), pagesize=self.pagesize)
+        self.c = canvas_cls(str(out), pagesize=self.pagesize)
         self.c.setTitle(self.cfg["catalogue"]["title"])
         self.page = 0
         self.footnoted = set()
-        self.monarch_name = ""  # current monarch, named in the footer of each stamp page
         self.mount_space = L["mount_space_mm"] * mm         # kept clear at the foot of every issue page
 
     # ---- primitives -------------------------------------------------------
     def sp(self, x, y, t, f, s, spacing=1.2, al="l"):
         """Letter-spaced text; al='c' centres on x."""
         c = self.c
-        w = pdfmetrics.stringWidth(t, f, s) + spacing * (len(t) - 1)
-        if al == "c":
-            x -= w / 2
-        o = c.beginText(x, y); o.setFont(f, s); o.setCharSpace(spacing); o.textOut(t)
-        o.setCharSpace(0); c.drawText(o)
+        c.saveState(); c.setFont(f, s)
+        (c.drawCentredString if al == "c" else c.drawString)(x, y, t, charSpace=spacing)
+        c.restoreState()
 
     def body_style(self, fs=11.5, leading=17):
         return ParagraphStyle(f"body{fs}/{leading}", fontName="CR", fontSize=fs, leading=leading,
@@ -250,6 +272,11 @@ class Renderer:
         if s.title_page:
             self.section_title_page(s)
         for t in s.topics:
+            if t.image:                         # a person, e.g. Henry VIII: a portrait page like a monarch's
+                self.portrait_page(t)
+                for iss in t.issues:
+                    self.issue_page(t, iss, with_intro=False)
+                continue
             for i, iss in enumerate(t.issues):
                 if i == 0 and not self.issue_fits(t, iss, with_intro=True):
                     self.topic_page(t)          # intro too long to share a page: give it its own
@@ -418,13 +445,24 @@ class Renderer:
             draw(y); y -= h
         c.showPage()
 
+    def reign_head(self, name, lifespan, reign):
+        """Monarch-style heading: the name, then the lifespan and reign on one line,
+        e.g. "24 May 1819 – 22 January 1901; R. 20 June 1837 – 22 January 1901" (label: `reigned_label`)."""
+        c, W, H, M = self.c, self.W, self.H, self.M
+        self.page_title(name)
+        parts = [lifespan] if lifespan else []
+        if reign:
+            parts.append(f"{self.cfg['catalogue']['reigned_label']} {reign}")
+        line, fs = "; ".join(parts), 12
+        while pdfmetrics.stringWidth(line, "CR", fs) + .4*len(line) > W - 2*M - 10*mm and fs > 8:
+            fs -= .25
+        c.setFillColorRGB(*self.INK); self.sp(W/2, H-M-31*mm, line, "CR", fs, .4, "c")
+
     def monarch_page(self, m):
-        c, W, H, M, k = self.c, self.W, self.H, self.M, self.cfg["catalogue"]
+        c, W, H, M = self.c, self.W, self.H, self.M
         self.frame()
-        self.page_title(m.name)
-        c.setFillColorRGB(*self.GR); self.sp(W/2, H-M-30*mm, k["reigned_label"], "CSB", 8, 2.5, "c")
-        c.setFillColorRGB(*self.INK); self.sp(W/2, H-M-37*mm, m.reign, "CR", 15, .8, "c")
-        top = H-M-50*mm
+        self.reign_head(m.name, m.lifespan, m.reign)
+        top = H-M-44*mm
         st = self.body_style()
         tx, tw = self.text_column()
         paras = [Paragraph(t, st) for t in m.about_paragraphs]
@@ -437,7 +475,7 @@ class Renderer:
             w = min(w, (W - 2*M - 8*mm)/2)
         h = w*fh/fw; size = (w, h)
         off = min(45*mm, (W - 2*M - w)/2)     # centre of each frame from the middle of the page
-        photo = [m.photo_name, m.photo_dates]
+        photo = [m.photo_name]
         if m.portrait_title:    # photograph left, painting right
             self.image_slot(W/2-off, top, m.photo, photo, size)
             self.image_slot(W/2+off, top, m.portrait, [m.portrait_title, m.portrait_caption], size)
@@ -456,17 +494,48 @@ class Renderer:
                 c.setFillColorRGB(*self.GR); c.setFont("CI", 8); c.drawString(tx, yy-2*mm, m.credit)
         c.showPage()
 
-    def new_page(self):
-        """Start a stamp page: the frame, and a centred footer "Great Britain | <monarch>"."""
-        c, W, H = self.c, self.W, self.H
+    def portrait_page(self, t):
+        """A topic about a person, laid out like a monarch page: name, lifespan and reign, then the text
+        wrapped around a framed portrait on the right. The text shrinks (down to 9 pt) to fit the page."""
+        c, W, H, M = self.c, self.W, self.H, self.M
         self.frame()
-        if self.monarch_name:
-            c.setFillColorRGB(*self.GR)
-            c.setFont("CR", 9); c.drawCentredString(W/2, 12.3*mm, f"Great Britain  |  {self.monarch_name}")
-        return H - self.M + 2*mm
+        self.reign_head(t.title, t.lifespan, t.reign)
+        x, tw = M + 8*mm, W - 2*M - 16*mm
+        y = H - M - 42*mm
+        if t.heading:
+            c.setFillColorRGB(*self.GR); self.sp(W/2, y, t.heading, "CSB", 8, 2.5, "c")
+            c.setStrokeColorRGB(*LINE); c.setLineWidth(.5); c.line(x, y-3*mm, x+tw, y-3*mm)
+            y -= 9*mm
+        room = y - (M + 6*mm)
+        path = self.imgdir / t.image
+        iw, ih = ImageReader(str(path)).getSize()
+        pw = min(62*mm, tw*.42); ph = pw*ih/iw
+        cap_title = ParagraphStyle("ct", fontName="CSB", fontSize=11, leading=14, alignment=1, textColor=self.INK)
+        cap_text = ParagraphStyle("cc", fontName="CI", fontSize=9.5, leading=12, alignment=1, textColor=self.GR)
+        fs = 11.5
+        while True:
+            st = self.body_style(fs, fs*1.45)
+            st.spaceAfter = 3.5*mm
+            img = FramedImage(path, pw, ph, t.caption.split("\n"), self.RED, cap_title, cap_text)
+            block = ImageAndFlowables(img, [Paragraph(q, st) for q in t.intro], imageSide="right",
+                                      imageLeftPadding=6*mm, imageRightPadding=0, imageBottomPadding=2*mm)
+            _, bh = block.wrapOn(c, tw, H)
+            if bh <= room or fs <= 9:
+                break
+            fs -= .25
+        Frame(x, y - room, tw, room, leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0).addFromList([block], c)
+        c.showPage()
+
+    def new_page(self):
+        """Start a stamp page: the frame, and a centred footer "<footer_label> | <monarch>"."""
+        c, W = self.c, self.W
+        self.frame()
+        c.setFillColorRGB(*self.GR); c.setFont("CR", 9)
+        c.drawCentredString(W/2, 12.3*mm, f"{self.cfg['catalogue']['footer_label']}  |  {self.monarch_name}")
+        return self.H - self.M + 2*mm
 
     def stamp_pages(self, m):
-        self.monarch_name = m.name
+        self.monarch_name = m.name      # for the footer of each of this monarch's stamp pages
         y = self.new_page()
         for g in m.groups:
             y = self.group(g, y)
@@ -556,6 +625,8 @@ class Renderer:
         FS = 10.5
         rows = [(k, d[k]) for k in self.DETAIL_ROWS if d.get(k)]
         wm = d.get("WM", "").strip()
+        if wm.lower() == "none":    # no watermark: leave the WM column out
+            wm = ""
         lw = 28*mm
         vw = W - 2*M - lw - (self.WM_COL if wm else 0)
         lines = [simpleSplit(v, "CR", FS, vw - 3*mm) or [""] for _, v in rows]
@@ -586,30 +657,31 @@ class Renderer:
     def group(self, g, y):
         if g.watermark:
             return self.watermark_note(g, y)
-        c, W, M, CH = self.c, self.W, self.M, self.CH
+        c, W, M = self.c, self.W, self.M
         d = dict(g.details)
         details_h = self.details_table(d) + 5*mm
-        TW = W - 2*M
-        note = None
+        note, note_h = None, 0
         if g.note:
-            note = Paragraph(g.note, self.body_style(9.5, 12.5)); _, note_h = note.wrap(TW, 100*mm)
-        need = (self.HEAD_H + 4.5*mm + details_h + CH
-                + (note_h + 4*mm if note else 0)
-                + (4*mm if any(s.description for s in g.stamps) else 0) + 5*mm)
+            note = Paragraph(g.note, self.body_style(9.5, 12.5)); note_h = note.wrap(W - 2*M, 100*mm)[1] + 4*mm
+        n = len(g.stamps)
+        cols = 4 if n in self.four_cols else 3
+        cw = (W - 2*M) / cols
+        dls = [simpleSplit(s.description, "CI", 8.5, cw-14*mm)[:2] if s.description else [] for s in g.stamps]
+        ndl = max([len(x) for x in dls] + [0])
+        ch = self.CH + ndl*3.8*mm
+        # Keep the group on one page: start a new page unless all its rows fit here. A group too tall for any
+        # page starts here if its first row fits, and carries on under a "(CONTINUED)" heading.
+        head = self.HEAD_H + 4.5*mm + details_h + note_h
+        rows = -(-n // cols)
+        whole = head + rows*ch + (rows-1)*3*mm + 5*mm
+        need = whole if whole <= self.H - self.M + 2*mm - self.FLOOR else head + ch + 5*mm
         if y - need < self.FLOOR:
             c.showPage(); y = self.new_page()
         y = self.group_head(g.year, g.subtitle, y)
         self.details_table(d, y + 1.5*mm)
         y -= details_h
         if note:
-            note.drawOn(c, M, y-note_h); y -= note_h + 4*mm
-
-        n = len(g.stamps)
-        cols = 4 if n in self.four_cols else 3
-        cw = (W - 2*M) / cols
-        dls = [simpleSplit(s.description, "CI", 8.5, cw-14*mm)[:2] if s.description else [] for s in g.stamps]
-        ndl = max([len(x) for x in dls] + [0])
-        ch = CH + ndl*3.8*mm
+            note.drawOn(c, M, y - note_h + 4*mm); y -= note_h
         for i, s in enumerate(g.stamps):
             r, k = divmod(i, cols)
             if k == 0 and r > 0:
@@ -651,3 +723,9 @@ class Renderer:
 
 def build_pdf(cat, out, cover=True):
     Renderer(cat, out, cover).build()
+
+
+def build_pptx(cat, out, cover=True):
+    """The same pages as editable PowerPoint slides (needs python-pptx)."""
+    from .pptx_canvas import PptxCanvas
+    Renderer(cat, out, cover, canvas_cls=PptxCanvas).build()

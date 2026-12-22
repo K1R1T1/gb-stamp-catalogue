@@ -5,10 +5,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "stampcatalogue"
 version = "0.1.0"
-description = "Data-driven, printable stamp catalogue (PDF) built from CSV files."
+description = "Data-driven, printable stamp catalogue (PDF or PowerPoint) built from CSV files."
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["reportlab>=4"]
+dependencies = ["reportlab>=4", "python-pptx>=1.0"]
 license = { text = "MIT" }
 
 [project.scripts]

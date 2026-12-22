@@ -1,7 +1,7 @@
 import argparse
 from pathlib import Path
 from .loader import load_catalogue
-from .render import build_pdf
+from .render import build_pdf, build_pptx
 
 
 def main(argv=None):
@@ -15,6 +15,7 @@ def main(argv=None):
     ap.add_argument("--border", action=argparse.BooleanOptionalAction, default=None,
                     help="--border adds the hole-punch binding margin, --no-border leaves it out (overrides layout.border)")
     ap.add_argument("--no-cover", action="store_true", help="omit the cover page")
+    ap.add_argument("--pptx", action="store_true", help="write editable PowerPoint slides (.pptx) instead of the PDF")
     a = ap.parse_args(argv)
     cat = load_catalogue(a.root, a.config)
     layout = cat.config.setdefault("layout", {})
@@ -24,8 +25,10 @@ def main(argv=None):
         keep = set(a.only.split(","))
         cat.monarchs = [m for m in cat.monarchs if m.id in keep]
     out = Path(a.output) if a.output else cat.root / cat.config["paths"]["output"]
+    if a.pptx and not a.output:
+        out = out.with_suffix(".pptx")
     out.parent.mkdir(parents=True, exist_ok=True)
-    build_pdf(cat, out, cover=not a.no_cover)
+    (build_pptx if a.pptx else build_pdf)(cat, out, cover=not a.no_cover)
     print("wrote", out)
 
 

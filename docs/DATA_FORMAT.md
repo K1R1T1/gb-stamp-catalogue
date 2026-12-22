@@ -32,19 +32,19 @@ characters like ½, – and “ ” open correctly). A header row is required.
   | `Source: …` | the small source line at the foot of the text (or under a caption) |
 
 ## pages.csv
-`kind,id,parent,title,subtitle,date,heading,text,image,caption,image_2,caption_2,cypher`
+`kind,id,parent,title,subtitle,date,heading,text,image,caption,image_2,caption_2`
 
 **monarch**: a portrait page, then that monarch's issues. Monarchs appear in file order.
 | column | use |
 |---|---|
 | id | referenced by `issues.csv` and as `parent` of articles and plates |
 | title | e.g. `Queen Victoria` |
-| date | the reign, e.g. `20 June 1837 – 22 January 1901` |
+| subtitle | the lifespan, under the name, e.g. `24 May 1819 – 22 January 1901` (`b. 14 November 1948` for a living monarch) |
+| date | the reign, printed after the lifespan on one line: `24 May 1819 – 22 January 1901; R. 20 June 1837 – 22 January 1901` (the `R.` is `reigned_label` in the config) |
 | heading | over the text, e.g. `Life and Legacy` |
 | text | the About paragraphs (and an optional `Source:` line) |
-| image, caption | photograph; caption is two lines: full name, then `24 May 1819 – 22 January 1901` |
+| image, caption | photograph; caption is the full name, e.g. `Alexandrina Victoria` |
 | image_2, caption_2 | coronation portrait; caption is two lines: title, then description. **Leave `caption_2` blank for one centred photo** (e.g. Edward VIII) |
-| cypher | the royal cypher image (currently not shown; stamp pages carry a "Great Britain \| <monarch>" footer instead) |
 
 **article**: a text page (e.g. the Penny Black). `parent` = the monarch `id` it comes before, or `end`. Uses
 `title`, `subtitle`, `text`. The text shrinks (down to 9.5 pt) and widens to fit on one page; longer text flows
@@ -60,6 +60,10 @@ page with its title and that introduction; leave `text` blank when the subject's
 **topic**: a subject within a section (e.g. Sherlock Holmes). `parent` = section `id`. Uses `title` and `text`
 (usually why it matters to the world, then its link to Great Britain), printed at the top of its first issue
 page, or on a page of its own when it is too long to share.
+A topic about a person (e.g. Henry VIII) can have a **portrait page** laid out like a monarch's: give it an
+`image` and it uses `subtitle` (lifespan), `date` (reign), `heading` (over the text, e.g. `LIFE & LEGACY`) and
+`caption` (two lines: title, then description, e.g. `Portrait by Hans Holbein the Younger`). The text wraps
+around the portrait on the right and shrinks (down to 9 pt) to fit the page; its issues follow on their own pages.
 
 ## issues.csv
 `kind,id,parent,title,subtitle,year,issued,stampworld,wm,sheet_size,perforation,design,engraving,text`
@@ -73,7 +77,7 @@ page, or on a page of its own when it is too long to share.
 | year | heading year, e.g. `1840` or `1858–1864` |
 | issued | issue date, printed as **Date**, e.g. `6 May 1840` |
 | stampworld | the StampWorld numbers of its stamps, in card order, e.g. `121, 121A, 122, 122A`. Each must be a row in `stamps.csv` |
-| wm, sheet_size, perforation, design, engraving | the rest of the details. **Blank = not shown**. The details print as a table without rules: Date, Design, Engraving, Perforation and Sheet size down the left, and a **WM** column on the right with the watermark's picture (see below); a `wm` that isn't a number, e.g. `None`, prints as text there |
+| wm, sheet_size, perforation, design, engraving | the rest of the details. **Blank = not shown**. The details print as a table without rules: Date, Design, Engraving, Perforation and Sheet size down the left, and a **WM** column on the right with the watermark's picture (see below); `None` (no watermark) leaves the WM column out, like a blank; any other `wm` that isn't a number prints as text there |
 | text | optional short paragraph under the details, e.g. why the 1841 stamp became reddish brown |
 
 **watermark**: a watermark-only change, which you can't see on the stamp, so it gets no cards. It is printed as

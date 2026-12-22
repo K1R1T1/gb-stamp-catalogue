@@ -5,10 +5,11 @@ title        = "Great Britain Collection Catalogue"   # PDF metadata title
 cover_line1  = "GREAT BRITAIN"
 cover_line2  = "STAMP CATALOGUE"
 cover_tagline = "Penny and half-penny stamps by reign"
-reigned_label = "REIGNED"
+reigned_label = "R."                   # monarch pages: before the reign dates, e.g. "…; R. 20 June 1837 – …"
 issued_label  = "STAMPS ISSUED"
 issue_date_label = "ISSUED"            # themed-section issue pages: date line
 stampworld_label = "STAMPWORLD"        # ... and StampWorld numbers
+footer_label = "Great Britain"        # stamp pages: footer "Great Britain | <monarch>"
 footnote = "Not in the set total: a variety or extra that StampWorld lists but does not count towards the complete set."
 
 [paths]

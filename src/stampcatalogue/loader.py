@@ -21,7 +21,7 @@ class Stamp:
 
 @dataclass
 class Group:
-    """Stamps under a monarch, headed by the year and the monarch's cypher. A watermark-only change is a Group
+    """Stamps under a monarch, headed by the year. A watermark-only change is a Group
     with `watermark` = (old, new) and no stamps: it is shown as a short note with the new watermark."""
     id: str
     year: str
@@ -37,17 +37,16 @@ class Group:
 class Monarch:
     id: str
     name: str
+    lifespan: str          # e.g. 24 May 1819 – 22 January 1901, under the name
     reign: str
     photo: str
-    photo_name: str
-    photo_dates: str
+    photo_name: str        # full name, under the photograph
     portrait: str
     portrait_title: str
     portrait_caption: str
     about_heading: str
     about_paragraphs: list
     credit: str
-    cypher: str = ""       # royal cypher image, shown beside each issue year
     groups: list = field(default_factory=list)
 
 
@@ -82,10 +81,16 @@ class Issue:
 
 @dataclass
 class Topic:
-    """A subject such as Sherlock Holmes: a title and intro paragraphs, then its issues."""
+    """A subject such as Sherlock Holmes: a title and intro paragraphs, then its issues. A topic with an
+    `image` (e.g. Henry VIII) gets a portrait page like a monarch's, with the text wrapped around the image."""
     id: str
     title: str
     intro: list
+    lifespan: str = ""
+    reign: str = ""
+    heading: str = ""
+    image: str = ""
+    caption: str = ""      # two lines: title, then description
     issues: list = field(default_factory=list)
 
 
@@ -125,11 +130,6 @@ def load_config(root, config_file="catalogue.toml"):
         return tomllib.load(f)
 
 
-def _lines(text):
-    """A cell's lines, keeping a blank first line (e.g. a caption with no title)."""
-    return text.split("\n") if text else []
-
-
 SOURCE = "Source:"
 
 
@@ -159,13 +159,12 @@ def load_catalogue(root=".", config_file="catalogue.toml") -> Catalogue:
         kind = r["kind"].strip().lower()
         text, credit = _source(r["text"])
         if kind == "monarch":
-            photo = _lines(r["caption"]) + ["", ""]
             title2, _, caption2 = r["caption_2"].partition("\n")
             monarchs[r["id"]] = Monarch(
-                id=r["id"], name=r["title"], reign=r["date"], photo=r["image"],
-                photo_name=photo[0], photo_dates=photo[1], portrait=r["image_2"],
+                id=r["id"], name=r["title"], lifespan=r["subtitle"], reign=r["date"], photo=r["image"],
+                photo_name=r["caption"].strip(), portrait=r["image_2"],
                 portrait_title=title2, portrait_caption=caption2,
-                about_heading=r["heading"], about_paragraphs=_paras(text), credit=credit, cypher=r["cypher"])
+                about_heading=r["heading"], about_paragraphs=_paras(text), credit=credit)
         elif kind == "article":
             articles.append(Article(r["parent"], r["title"], r["subtitle"], _paras(text), credit))
         elif kind == "plate":
@@ -174,7 +173,8 @@ def load_catalogue(root=".", config_file="catalogue.toml") -> Catalogue:
         elif kind == "section":     # a section with an introduction gets a divider page
             sections[r["id"]] = Section(r["id"], r["title"], r["subtitle"], bool(_paras(text)), _paras(text))
         elif kind == "topic":
-            t = topics[r["id"]] = Topic(r["id"], r["title"], _paras(text))
+            t = topics[r["id"]] = Topic(r["id"], r["title"], _paras(text), r["subtitle"], r["date"],
+                                        r["heading"], r["image"], r["caption"])
             sections[r["parent"]].topics.append(t)
         else:
             raise ValueError(f"pages.csv: unknown kind {r['kind']!r} (row id {r['id']!r})")
