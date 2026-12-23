@@ -203,7 +203,10 @@ def load_catalogue(root=".", config_file="catalogue.toml") -> Catalogue:
                 details=[(label, r[key]) for key, label in DETAIL_FIELDS if r.get(key)], note=r["text"],
                 stamps=[stamps[n] for n in nos])
             monarchs[r["parent"]].groups.append(g)
-        elif kind == "set":
+        elif kind == "set":     # under a topic, or straight under a section (an untitled topic holds it)
+            if r["parent"] not in topics:
+                topics[r["parent"]] = Topic(r["parent"], "", [])
+                sections[r["parent"]].topics.append(topics[r["parent"]])
             topics[r["parent"]].issues.append(Issue(r["title"], r["issued"], r["stampworld"], _paras(r["text"])))
         else:
             raise ValueError(f"issues.csv: unknown kind {r['kind']!r} (row id {r['id']!r})")

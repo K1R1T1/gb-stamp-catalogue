@@ -4,7 +4,7 @@
 title        = "Great Britain Collection Catalogue"   # PDF metadata title
 cover_line1  = "GREAT BRITAIN"
 cover_line2  = "STAMP CATALOGUE"
-cover_tagline = "Penny and half-penny stamps by reign"
+cover_tagline = "Seven reigns in miniature, one stamp at a time."
 reigned_label = "R."                   # monarch pages: before the reign dates, e.g. "…; R. 20 June 1837 – …"
 issued_label  = "STAMPS ISSUED"
 issue_date_label = "ISSUED"            # themed-section issue pages: date line

@@ -1,6 +1,6 @@
 ﻿kind,id,parent,title,subtitle,year,issued,stampworld,wm,sheet_size,perforation,design,engraving,text
 group,g1,queen-victoria,,,1840,6 May 1840,1,1,240,Imperforated,"Perkins Bacon & Company, Ltd. (Impresores)",Charles and Frederick Heath,
-group,g3,queen-victoria,,,1841,10 February 1841,3,1,240,Imperforated,Charles Heath & Frederick Heath,"Perkins, Bacon & Petch","<b>Why reddish brown?</b> The red Maltese Cross cancellation was hard to see on the black stamp, and the red ink could be cleaned off so stamps were used again. From February 1841 the penny stamp was printed in reddish brown and cancelled in black ink, which showed clearly and was much harder to remove."
+group,g3,queen-victoria,,,1841,10 February 1841,3,1,240,Imperforated,Charles Heath & Frederick Heath,"Perkins, Bacon & Petch","The red Maltese Cross was hard to see on the black stamp and easily removed, allowing reuse. In February 1841, the penny stamp changed to reddish brown with a clearer, harder-to-remove black cancellation."
 group,g8,queen-victoria,,,1854–1855,,8,1,240,16,Charles Heath & Frederick Heath,"Perkins Bacon & Company, Ltd.",
 watermark,g10,queen-victoria,,,1855–1857,,,3,,,,,
 group,g16,queen-victoria,,Colored Control Letters in Corners,1858–1864,,16,3,240,14,Charles Heath,"Perkins Bacon & Company, Ltd.",
@@ -13,29 +13,29 @@ group,g100,queen-victoria,,New Colours,1900,,100,11,240,14,,De La Rue & Co. Ltd.
 group,g102,king-edward-vii,,,1902,,"102, 103",11,,14,Emil Fuchs,De La Rue & Co. Ltd.,
 group,g118,king-edward-vii,,,1904–1910,,118,11,,14,Emil Fuchs,De La Rue & Co. Ltd.,
 group,g121,king-george-v,,,1911–1912,,"121, 121A, 122, 122A",11,,15 x 14,Bertram Mackennal and G. W. Eve,Harrison & Sons Ltd.,
-watermark,g123,king-george-v,,,1912,August 1912,,13,,,,,
-watermark,g125,king-george-v,,,1912,October 1912,,14,,,,,
+watermark,g123,king-george-v,,,1912,01 August 1912,,13,,,,,
+watermark,g125,king-george-v,,,1912,01 October 1912,,14,,,,,
 group,g127,king-george-v,,,1912–1913,,"127, 128",13,,15 x 14,,"John Harrison; Harrison & Sons Ltd., Somerset House",
 watermark,g145,king-george-v,,,1913,,,14,,,,,For the 1912–1913 ½d and 1d (Nos. 127 and 128).
 watermark,g154,king-george-v,,,1924–1928,,,16,,,,,
 group,g170,king-george-v,,9th Congress of the Universal Postal Union in London,1929,10 May 1929,"170, 171",16,,15 x 14,J. Farleigh,C. G. Lewis; Harrison & Sons Ltd.,
 group,g175,king-george-v,,Full Colour in Oval,1934–1936,,"175, 176",16,,15 x 14,"Edmund Dulac, Eric Gill",Harrison & Sons Ltd.,
-group,g193,king-edward-viii,,,1936,1 September 1936,"193, 194, 195, 196",18,,15 x 14,Hubert Brown,Harrison,
+group,g193,king-edward-viii,,,1936,01 September 1936,"193, 194, 195, 196",18,,15 x 14,Hubert Brown,Harrison,
 group,g197,king-george-vi,,,1937–1939,10 May 1937,"197, 198",19,,15 x 14,,Harrison,
-group,g215,king-george-vi,,Queen Victoria and King George VI (100th Anniversary of the first postal stamp) ,1940,6 May 1940,"215, 216",19,,14½ x 14,Harold L. Palmer,Harrison & Sons Ltd.,
+group,g215,king-george-vi,,Queen Victoria and King George VI (100th Anniversary of the first postal stamp) ,1940,06 May 1940,"215, 216",19,,14½ x 14,Harold L. Palmer,Harrison & Sons Ltd.,
 group,g221,king-george-vi,,New Colors and New Values,1941–1948,,"221, 222",19,,14½ x 14,Edmund Dulac & Eric Gill,Harrison,
-group,g246,king-george-vi,,New Colors,1951,3 May 1951,"246, 247",19,,14½ x 14,"Edmund Dulac, Eric Gill",Printed by Harrison,
+group,g246,king-george-vi,,New Colors,1951,03 May 1951,"246, 247",19,,14½ x 14,"Edmund Dulac, Eric Gill",Printed by Harrison,
 group,g257,queen-elizabeth-ii,,,1952–1954,,"257, 258",21,,14¾ x 14¼,Dorothy Wilding & Michael Farrar-Bell,Printed by Harrison,
 watermark,g282,queen-elizabeth-ii,,,1955–1957,,,22,,,,,
 group,g307,queen-elizabeth-ii,,,1958–1967,,"307, 308",23,,14½ x 14,"Enid Marx, Dorothy Wilding & others",Printed by Harrison,
 group,g307C,queen-elizabeth-ii,,Black Lines on Back,1958–1959,,"307C, 308C",23,,14½ x 14,"Enid Marx, Dorothy Wilding & others",Printed by Harrison,
 group,g307E,queen-elizabeth-ii,,Phosphorescent Stamps,1960–1967,,"307E, 308E",23,,14½ x 14,"Enid Marx, Dorothy Wilding & others",Printed by Harrison,
-group,g453,queen-elizabeth-ii,,"Machin definitives, 1967–1970",1968,5 February 1968,"453, 454",,240,14¾ x 14¼,Arnold Machin,Harrison,
+group,g453,queen-elizabeth-ii,,"Machin definitives, 1967–1970",1968,05 February 1968,"453, 454",,240,14¾ x 14¼,Arnold Machin,Harrison,
 group,g541,queen-elizabeth-ii,,Decimalisation : Machin definitives,1971,15 February 1971,"541, 542",None,,14¾ x 14¼,Arnold Machin,Harrison,
-group,g2960,queen-elizabeth-ii,,Self Adhesive Stamps,2011,8 March 2011,2960,None,,14,Arnold Machin,De La Rue & Co. Ltd.,
-group,g3262,queen-elizabeth-ii,,Revised Colours on 3 January 2013,2013,3 January 2013,3262,None,,14 x 14¼,Jeffery Matthews,De La Rue & Walsall,
-group,g4513,queen-elizabeth-ii,,Barcode - Low Value Definitive,2022,4 April 2022,"4513, 4514, 4515, 4516, 4517, 4518, 4519",None,,15 x 14,Arnold Machin,International Security Printers Ltd.,
-group,g4754,king-charles-iii,,Definitives,2023,29 August 2023,4754,None,,15 x 14½,Martin Jennings,Cartor Security Printing,
+group,g2960,queen-elizabeth-ii,,Self Adhesive Stamps,2011,08 March 2011,2960,None,,14,Arnold Machin,De La Rue & Co. Ltd.,
+group,g3262,queen-elizabeth-ii,,Revised Colours on 3 January 2013,2013,03 January 2013,3262,None,,14 x 14¼,Jeffery Matthews,De La Rue & Walsall,
+group,g4513,queen-elizabeth-ii,,Barcode - Low Value Definitive,2022,04 April 2022,"4513, 4514, 4515, 4516, 4517, 4518, 4519",None,,15 x 14,Arnold Machin,International Security Printers Ltd.,
+group,g4754,king-charles-iii,,Definitives,2023,29 August 2023,"4754, 4755, 4756, 4757, 4758, 4759, 4760, 4761, 4762",None,,15 x 14½,Martin Jennings,Cartor Security Printing,
 set,g4269,sherlock,Miniature Sheet,,,18 August 2020,4269-4272 (miniature sheet),,,,,,This miniature sheet of four stamps was issued by Royal Mail together with its stamps for the BBC series <i>Sherlock</i>.
 set,g4263,sherlock,Sherlock (BBC),,,18 August 2020,4263-4268,,,,,,"<b>Holmes for the 21st century.</b> Created by Steven Moffat and Mark Gatiss, <i>Sherlock</i> ran on BBC One from 2010 to 2017 and moved Conan Doyle's detective into present-day London, with Benedict Cumberbatch as Sherlock and Martin Freeman as John Watson. Rather than short weekly episodes, it told its stories in thirteen feature-length episodes of about 90 minutes across four series, including a Victorian-era special, <i>The Abominable Bride</i> (2016).
 <b>A worldwide hit.</b> Texts, blogs and smartphones replaced telegrams and letters, but the plots borrowed freely from the original stories. The series won a Peabody Award and Emmy awards for Cumberbatch, Freeman and Moffat, was sold to some 180 territories, and its third series became the most-watched UK drama since 2001.
@@ -117,3 +117,163 @@ set,henry-viii-full-set,henry-viii,Henry VIII - Six Wives and the Mary Rose,,,,,
 - Catherine Howard: Anne Boleyn's cousin; married 1540, beheaded 1542.
 - Catherine Parr: married 1543, outlived Henry and married again.
 - The Mary Rose: Henry's warship; sank in 1545, raised in 1982, now in the Mary Rose Museum, Portsmouth."
+set,india-g634,india,500th Birth Anniversary of Michelangelo,,,28 June 1975,634–637,,,,,,"In 1975 India marked the 500th anniversary of the birth of Michelangelo Buonarroti with four stamps showing details from his “Creation” frescoes on the ceiling of the Sistine Chapel in the Vatican. They were printed se-tenant, in blocks of four within the sheet, forming two composite designs in horizontal pairs.
+## ISSUE DETAILS
+Values | 4 × 50 p, multicoloured
+Format | Se-tenant block of four
+Perforation | 14
+Watermark | None
+Printing | Photogravure, Security Printing Press, Nasik
+Size | 50 × 35 mm
+Print run | 350,000
+Catalogue numbers | StampWorld 634–637 · Stanley Gibbons 769a"
+set,india-g2798,india,Sachin Tendulkar’s 200th Test Match,,,14 November 2013,2798–2799,,,,,,"India Post issued these two stamps on 14 November 2013, the opening day of Sachin Tendulkar’s 200th and final Test match, against the West Indies at the Wankhede Stadium in his home city of Mumbai. He retired as the leading run-scorer and century-maker in Test cricket, and on the day the match ended he was named for the Bharat Ratna, India’s highest civilian award, the first sportsperson to receive it.
+## ISSUE DETAILS
+Values | 2 × 20 rupees, multicoloured
+Format | Two stamps, also issued together as a miniature sheet
+Perforation | 13
+Watermark | None
+Catalogue numbers | StampWorld 2798–2799"
+set,sg-g302,singapore,National Monuments,,,9 August 1978,302–305,,,,,,"Issued on National Day, these four 10-cent stamps show selected national monuments: the Armenian Church, Hajjah Fatimah Mosque, Sri Mariamman Temple and Thian Hock Keng Temple. All four were gazetted as national monuments on 6 July 1973.
+## ISSUE DETAILS
+Values | 4 × 10¢, multicoloured
+Design | Eng Siak Loy
+Printing | Lithography
+Perforation | 13¾
+Watermark | None
+Sheet | 50 stamps
+Catalogue numbers | StampWorld 302–305"
+set,sg-g388,singapore,Opening of Changi Airport,,,29 December 1981,388–392,,,,,,"Changi was chosen for Singapore’s new airport in June 1975. Its first phase brought a 4 km runway, a terminal for 10 million passengers a year, 45 jumbo-jet parking bays and a 60-hectare Free Trade Zone, and the airport opened on 1 July 1981 (1.7.81), only six years later, when a large airport usually takes 10 to 15. Fittingly, its postal code was also 1781.
+Issued for the official opening, each stamp shows the Control Tower and Passenger Terminal, with the logo of one of the organisations behind the airport: the Parks and Recreation Department (10¢), Public Works Department (35¢), Telecommunications Authority of Singapore (50¢), Port of Singapore Authority (75¢) and Department of Civil Aviation ($1).
+## ISSUE DETAILS
+Design | James B. L. Heng
+Printing | Lithography, Secura Singapore
+Perforation | 13¼ × 13½
+Watermark | None
+Size | 24.5 × 53 mm; miniature sheet 155 × 105 mm
+Sheet | 50 stamps
+Stamps issued | 100,000 of each
+Catalogue numbers | StampWorld 388–392"
+set,sg-insects-1985-low,singapore,Insects Low Value Definitives,,,24 April 1985,,,,,,,"Eight low values which, with four high values later in the year, record some of Singapore’s insects.
+- Damselfly (5¢): <i>Ceriagrion cerinorubellum</i>, one of the commonest, hunts small flies over still ponds.
+- Honey Bee (10¢): <i>Apis javana</i>, a gentle wild bee of South-east Asia that can be domesticated.
+- Potter Wasp (15¢): <i>Delta arcuata</i> stocks its mud pots on house walls with stung caterpillars.
+- Carpenter Bee (20¢): <i>Xylocopa caerulea</i>, a large blue-backed bee that nests in timber and pollinates forest trees.
+- Water Beetle (25¢): <i>Donacia javana</i> breathes underwater through a film of air held by silver hairs.
+- Ladybird Beetle (35¢): <i>Heteroneda reticulata</i>, a 5 mm forest ladybird that preys on greenfly.
+- Shield Bug (50¢): <i>Catacanthus nigripes</i>, a “stink bug” that feeds on the sap of Ixora.
+- Cicada (75¢): <i>Chremistica pontianaka</i>; the males’ shrill song warns rivals and attracts females.
+## ISSUE DETAILS
+Values | 5¢, 10¢, 15¢, 20¢, 25¢, 35¢, 50¢ and 75¢
+Printing | Lithography, Printing Bureau, Japan
+Perforation | 13 × 13½
+Size | 32 × 28 mm
+Sheet | 100 stamps"
+set,sg-insects-1985-high,singapore,Insects High Value Definitives,,,5 June 1985,,,,,,,"Four high values complete the 1985 insect definitives, with local crickets, grasshoppers and a dragonfly.
+- Cricket ($1): <i>Homoeoxipha lycoides</i>, a tiny, colourful cricket of wet grass; the 9 mm male chirps with a glassy, mirror-like forewing.
+- Grasshopper ($2): <i>Traulia azureipennis</i>, a common forest grasshopper hidden by its black and yellow markings until it flies and flashes brilliant azure hindwings.
+- Dragonfly ($5): <i>Trithemis aurora</i>, unmistakable for the male’s shocking-pink body and red-veined wings, ranges from India to the Philippines and Java.
+- Long-horned Grasshopper ($10): <i>Scambophyllum sanguinolentum</i> lives high in the forest canopy and is rarely seen; its wingless young have antennae five to six times their body length.
+## ISSUE DETAILS
+Values | $1, $2, $5 and $10
+Printing | Photogravure and recess, Printing Bureau, Japan
+Perforation | 13 × 13¼
+Size | 38 × 33 mm
+Sheet | 50 stamps"
+set,sg-g551,singapore,Mass Rapid Transit System,,,12 March 1988,551–553,,,,,,"The Mass Rapid Transit was a turning point in Singapore’s nation building: a world-class system that connected the island and its people as never before. Its first section, five stations over six kilometres of the North–South Line, opened on 7 November 1987, and the initial system was finished in July 1990, two years ahead of schedule. Today six lines cover about 247 km and 146 stations, carry some 3.5 million passengers a day, and are set to grow to about 460 km by 2040.
+Two later series marked new lines: the North East Line, fully underground and one of the first fully automated heavy rail lines in the world, on 18 July 2003, and the Circle Line on 28 May 2009.
+## ISSUE DETAILS
+Values | 10¢, 50¢ and $1, multicoloured
+Perforation | 13¾
+Watermark | None
+Catalogue numbers | StampWorld 551–553"
+set,sg-g558,singapore,25th Anniversary of the Public Utilities Board,,,4 May 1988,558–560,,,,,,"Issued for the 25th anniversary of the Public Utilities Board (PUB), which supplied the nation with its water, gas and electricity and played a vital part in nation building. Set against a thriving skyline, the stamps pay tribute to the essential infrastructure behind Singapore’s growth.
+## ISSUE DETAILS
+Values | 10¢, 50¢ and $1, multicoloured
+Design | Ng Keng Seng
+Printing | Lithography, CPE Australia
+Perforation | 13¼ × 13½
+Watermark | None
+Size | 30 × 45.6 mm
+Sheet | 50 stamps
+Stamps issued | 4,450,000 (10¢); 400,000 each (50¢, $1)
+Catalogue numbers | StampWorld 558–560"
+set,sg-maps-1989,singapore,Old Maps of Singapore,,,26 July 1989,,,,,,,"Singapore appeared on maps of South East Asia long before it became a modern trading port. Sixteenth-century sketches by Chinese and Portuguese traders show the island at the tip of the Malay archipelago, facing the sheltered waters known today as Keppel Harbour.
+After Stamford Raffles established it as an East India Company port in 1819, the maps grew more detailed: marine charts for navigation, then revenue surveys in the 1820s, and later surveys of the interior and town plans for roads, public works and land allocation. Military engineers drew the early maps part-time until G. D. Coleman became the first official Revenue Surveyor in 1827. Many hand-drawn originals, mounted on canvas to preserve them, survive in the National Museum and the National Library and Archives.
+## ISSUE DETAILS
+Values | 4 × 15¢, 50¢ and $1
+Design | Leo Teck Chong
+Printing | Lithography, Harrison & Sons
+Perforation | 14 (15¢); 12½ × 13 (50¢, $1)
+Size | 38 × 33.3 mm (15¢); 38.1 × 36.9 mm (50¢, $1)
+Sheet | 40 stamps (15¢); 50 stamps (50¢, $1)"
+set,sg-g1319,singapore,Paintings of Local Artists,,,18 February 2004,1319–1328,,,,,,"Twenty paintings by two renowned Singapore artists, in two se-tenant sheetlets of ten.
+<b>Liu Kang</b>, the most revered figure in Singapore art, helped pioneer the Nanyang style, blending Chinese techniques with Western influences. He taught generations of artists at the Nanyang Academy of Fine Arts, and received the Public Service Star (1970) and the Meritorious Service Medal (1996).
+<b>Ong Kim Seng</b>, Singapore’s most internationally decorated watercolourist, paints on location, often the vanishing scenes of old Singapore such as Pulau Ubin. He received the Cultural Medallion (1990) and the American Watercolor Society’s Dolphin Fellowship.
+## ISSUE DETAILS
+Values | 20 × “For Local Addresses Only”
+Design | Sylvia S. H. Tan
+Printing | Offset lithography, Cartor Security Printing
+Perforation | 13
+Watermark | None
+Size | 28 × 42 mm
+Catalogue numbers | StampWorld 1319–1328"
+set,sg-g2496,singapore,Singapore Skyline,,,15 October 2020,2496–2497,,,,,,"A city’s skyline is its signature on the horizon, and Singapore’s, centred on Marina Bay, is known around the world: the towers of the Business District, the heritage buildings of the Civic District, the gardens along the river, and high-rise homes and the ship-filled Strait beyond. The early settlements grew up here around the river’s trade; kampongs and forests gave way to streets, then to steel and glass, though colonial buildings and red-roofed shophouses still hold their place. Its HDB blocks and condominiums echo the country’s rise from third world to first, and however fast it changes, the skyline still feels like home.
+## ISSUE DETAILS
+Values | $1.40 and $2, multicoloured
+Design | Sonny Lee
+Printing | Offset lithography, Secura Singapore
+Perforation | 13
+Watermark | None
+Size | 49 × 29.85 mm ($1.40); 163.2 × 29.85 mm ($2)
+Sheet | 10 stamps ($1.40); 5 stamps ($2)
+Catalogue numbers | StampWorld 2496–2497"
+set,sg-maps-2020,singapore,Maps of Early Singapore,,,1 December 2020,,,,,,,"Early maps offer a window into Singapore’s past. Some show the island as a landmark and place of trade at the maritime crossroads of East and West long before the British arrived in 1819, and they preserve its ancient indigenous names, such as Temasek (“sea town”) and Pulau Panjang (“long island”), which live on today. The stamps feature rare maps from the National Library of Singapore’s collection."
+set,sg-g2544,singapore,Skyrise Greenery,,,1 July 2021,2544–2549,,,,,,"Skyrise greenery, a uniquely Singaporean term, now runs right through the city. Once a new and difficult frontier of a few rooftop gardens and facade planters, it grew from National Parks Board exhibitions in the 1990s and the Garden City Action Committee’s work in the early 2000s. Since 2009, URA’s LUSH programme (Landscaping for Urban Spaces and High-Rises) has asked developers to replace the greenery a building takes from its site within the building itself, adding more than 250 hectares by the end of 2020.
+The stamps celebrate projects of the last decade that shape Singapore as a City in Nature. Jewel Changi Airport, Kampung Admiralty, Khoo Teck Puat Hospital, Oasia Downtown Hotel and SkyTerrace@Dawson all won the President’s Design Award for Design of the Year; the Lee Kong Chian Natural History Museum is by Designers of the Year Mok Wei Wei and Franklin Po.
+## ISSUE DETAILS
+Values | 1st Local, 60¢, 70¢, 80¢, 90¢ and $1.40, multicoloured
+Design | Wong Wui Kong
+Perforation | 13
+Watermark | None
+Sheet | 10 stamps
+Catalogue numbers | StampWorld 2544–2549"
+set,sg-g2605,singapore,Festivals,,,22 April 2022,2605–2608,,,,,,"Singapore’s many cultures mean there is always a festival around the corner. Among them are those that celebrate new starts, by the calendar or of the spirit: New Year’s Day and Chinese New Year, Hari Raya Puasa and Deepavali. The rituals vary, but family and friends gather for each, and the customs that bind us together are worth celebrating in themselves. The four stamps show Chinese, Tamil, Malay and European festive designs.
+## ISSUE DETAILS
+Values | 4 × 1st Local, multicoloured
+Design | Lim An-ling
+Printing | Offset lithography, Southern Colour Print
+Perforation | 14.4 × 14
+Watermark | None
+Size | 44.29 × 25 mm
+Sheet | 10 stamps
+Catalogue numbers | StampWorld 2605–2608"
+set,sg-g2620,singapore,Singapore Mascots,,,17 June 2022,2620–2624,,,,,,"Disarmingly cute and instantly recognisable, five of Singapore’s favourite mascots. Merli, the Singapore Tourism Board’s whimsical character, leads you to the best of the island. Smiley, the savvy POSB squirrel, taught generations of children to save, and Teamy the Bee of the National Productivity Board had no stinger but sometimes carried a light bulb; both are now retired. Water Sally is a well-travelled champion of saving water, and the empathetic Blood Buddy encourages donors along their blood donation journey.
+## ISSUE DETAILS
+Values | 3 × 1st Local and 2 × 80¢, multicoloured
+Design | Andy Koh
+Printing | Offset lithography, Secura Singapore
+Perforation | 13
+Watermark | None
+Size | 29.85 × 40.8 mm
+Sheet | 10 stamps
+Catalogue numbers | StampWorld 2620–2624"
+set,sg-g2625,singapore,Rail Corridor Green Belt,,,1 July 2022,2625–2629,,,,,,"The Keretapi Tanah Melayu (KTM) railway, built in 1903 and realigned in 1932, ran from Tanjong Pagar to Johor until the last train left Singapore on 30 June 2011. Its land is now the Rail Corridor, a largely uninterrupted 24 km green belt for walking, running and cycling. Landmarks of the old line remain, among them Bukit Timah Railway Station, the Railway Staff Quarters and the two truss bridges over Bukit Timah Road and Upper Bukit Timah Road.
+It also links native habitats such as the Bukit Timah Nature Reserve and the Southern Ridges, and is replanted with native species such as the Singapore Kopsia to feed local wildlife. The stamps show its landmarks, plants and animals.
+## ISSUE DETAILS
+Values | 1st Local, 2nd Local, 70¢, 90¢ and $1.50, multicoloured
+Design | Ivory Seah
+Printing | Offset lithography, Secura Singapore
+Perforation | 13
+Watermark | None
+Size | 40.8 × 29.85 mm
+Sheet | 10 stamps
+Catalogue numbers | StampWorld 2625–2629"
+set,ro-g4231,world,Romania: 50th Anniversary of Animated Colour Movies,,,10 April 1986,4231–4239,,,,,,"Romania marked the 50th anniversary of animated colour movies with this set of nine stamps.
+## ISSUE DETAILS
+Values | 4 × 50 bani and 5 × 1 leu, multicoloured
+Printing | Fabrica de Timbre, Bucharest
+Perforation | 13¼
+Watermark | None
+Stamps issued | 1,050,000 (first 50 bani); 550,000 each (next seven); 50,000 (last 1 leu)
+Catalogue numbers | StampWorld 4231–4239"

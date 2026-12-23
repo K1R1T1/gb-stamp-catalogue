@@ -96,7 +96,7 @@ box marked with the number (e.g. `WM13`) is drawn in its place.
 | column | use |
 |---|---|
 | id | StampWorld group, e.g. `g4269` |
-| parent | topic `id` |
+| parent | topic `id`, or a section `id` for a set with no topic page of its own |
 | title | e.g. `2018 Miniature Sheet` |
 | issued | issue date |
 | stampworld | numbers to print, e.g. `4188-4193` (blank = not shown) |

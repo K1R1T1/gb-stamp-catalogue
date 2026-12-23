@@ -72,7 +72,8 @@ make pdf PAPER=sleeve BORDER=false   # 19.5 x 26.3 cm, to slide into a display s
 * **Letter paper** is wider but 18 mm shorter than A4, so the stamp pages break differently (67 pages instead
   of 55), and monarch photographs shrink where needed to keep the text on the page.
 * **Sleeve** is 19.5 x 26.3 cm (7.67 x 10.35 in), to fit a display sleeve: 69 pages. Print it on A4 at
-  *actual size* (not "fit to page") and trim to the outer edge. A sleeve keeps the page out of the punched strip, so
+  *actual size* (not "fit to page"): each page sits in the top-right corner of the A4 sheet, with thin grey cut
+  lines along its left and bottom edges, so two cuts trim it to size. (The PowerPoint keeps sleeve-sized slides.) A sleeve keeps the page out of the punched strip, so
   `BORDER=false` is usually what you want. On narrow pages, photographs, illustrations and card headings shrink to fit.
 * Every option writes to the same file, `build/Great Britain Stamp Catalogue.pdf`. Add `-o` on the command line
   to keep more than one version.

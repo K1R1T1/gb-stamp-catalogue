@@ -91,7 +91,12 @@ class Renderer:
         self.LABEL, self.VALUE = rgb("detail_label"), rgb("detail_value")
         self.imgdir = self.root / self.cfg["paths"]["images"]
         self.cover = cover
-        self.c = canvas_cls(str(out), pagesize=self.pagesize)
+        # A smaller page (Sleeve) is printed on A4: it sits in the top-right corner of the sheet, with thin cut
+        # lines along its left and bottom edges. Pages that don't fit on A4 (Letter) keep their own paper size.
+        pw, ph = self.pagesize
+        fits = self.pagesize != A4 and pw <= A4[0] and ph <= A4[1]
+        self.sheet = (A4[0] - pw, A4[1] - ph) if fits and canvas_cls is canvas.Canvas else None
+        self.c = canvas_cls(str(out), pagesize=A4 if self.sheet else self.pagesize)
         self.c.setTitle(self.cfg["catalogue"]["title"])
         self.page = 0
         self.footnoted = set()
@@ -131,6 +136,12 @@ class Renderer:
     def frame(self):
         c, W, H = self.c, self.W, self.H
         self.page += 1
+        if self.sheet:
+            ox, oy = self.sheet
+            c.translate(ox, oy)
+            c.saveState(); c.setStrokeColorRGB(.6, .6, .6); c.setLineWidth(.25)
+            c.line(0, -oy, 0, self.pagesize[1]); c.line(-ox, 0, self.pagesize[0], 0)
+            c.restoreState()
         if not self.duplex or self.page % 2 == 1:      # front pages are punched on the left
             c.translate(self.binding, 0)
         c.setStrokeColorRGB(*self.BORDER_OUT); c.setLineWidth(1.4); c.rect(8*mm, 8*mm, W-16*mm, H-16*mm)
@@ -278,7 +289,9 @@ class Renderer:
                     self.issue_page(t, iss, with_intro=False)
                 continue
             for i, iss in enumerate(t.issues):
-                if i == 0 and not self.issue_fits(t, iss, with_intro=True):
+                if not t.title:                 # sets straight under the section: no topic heading or intro
+                    self.issue_page(t, iss, with_intro=False)
+                elif i == 0 and not self.issue_fits(t, iss, with_intro=True):
                     self.topic_page(t)          # intro too long to share a page: give it its own
                     self.issue_page(t, iss, with_intro=False)
                 else:
@@ -438,7 +451,7 @@ class Renderer:
         self.frame()
         if with_intro:
             self.page_title(t.title)
-        else:
+        elif t.title:
             c.setFillColorRGB(*self.GR); self.sp(W/2, H-M-6*mm, t.title.upper(), "CSB", 8, 2.5, "c")
         y = self._top(with_intro)
         for h, draw in self._issue_blocks(t, iss, with_intro, self._fit(t, iss, with_intro)):
@@ -668,7 +681,8 @@ class Renderer:
         cw = (W - 2*M) / cols
         dls = [simpleSplit(s.description, "CI", 8.5, cw-14*mm)[:2] if s.description else [] for s in g.stamps]
         ndl = max([len(x) for x in dls] + [0])
-        ch = self.CH + ndl*3.8*mm
+        short = not any(s.issued or s.note for s in g.stamps)   # nothing to show below the rule
+        ch = self.CH - (self.SHORT_CARD if short else 0) + ndl*3.8*mm
         # Keep the group on one page: start a new page unless all its rows fit here. A group too tall for any
         # page starts here if its first row fits, and carries on under a "(CONTINUED)" heading.
         head = self.HEAD_H + 4.5*mm + details_h + note_h
@@ -692,6 +706,8 @@ class Renderer:
                     self.sp(W/2, y-4*mm, g.year+" (CONTINUED)", "CB", 13, 1.5, "c"); y -= 10*mm
             self.card(s, M + k*cw, y, cw, ch, dls[i], ndl)
         return y - ch - 5*mm
+
+    SHORT_CARD = 10*mm      # cards are this much shorter in a group with no "Stamps issued" figures or notes
 
     def card(self, s, x, y, cw, ch, desc_lines, ndl):
         c, M = self.c, self.M
